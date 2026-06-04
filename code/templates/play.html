@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>合作探宝</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Noto Sans SC',sans-serif;font-size:14px;color:#2a2a2a;background:#f5f5f0;display:flex;align-items:center;justify-content:center;min-height:100vh}
+#app{width:100%;max-width:600px;padding:20px}
+.card{background:#fff;border:1px solid #d8d8d0;border-radius:14px;padding:20px;margin-bottom:12px}
+.big{font-size:22px;font-weight:700;text-align:center;margin:8px 0}
+.role-badge{display:inline-block;padding:6px 16px;border-radius:8px;font-size:14px;font-weight:600;margin:6px 0}
+.role-give{background:#e0f0e8;color:#2a9d6e}.role-recv{background:#f0e0e0;color:#d4444a}
+.btn{display:block;width:100%;padding:12px;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px;transition:transform .1s}
+.btn:active{transform:scale(.96)}.btn-primary{background:#3b6fd4;color:#fff}
+.btn-accept{background:#2a9d6e;color:#fff}.btn-reject{background:#d4444a;color:#fff}
+.btn-row{display:flex;gap:8px}.btn-row .btn{flex:1}
+.chest-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.chest{background:#d4a855;border:3px solid #8b6914;border-radius:10px;padding:20px 8px;text-align:center;cursor:pointer;transition:all .2s;font-size:40px;color:#5c3d00;font-weight:900;box-shadow:2px 2px 6px rgba(0,0,0,.15)}
+.chest:hover{border-color:#3b6fd4;background:#e8d5a0;transform:scale(1.05)}
+.chest.picked{border-color:#2a9d6e;background:#c8e8c0;color:#1a5c1a}
+.chest.revealed{border-color:#aaa;background:#eee;cursor:default}
+/* 开箱动画 */
+@keyframes chestOpen{0%{transform:scale(1)}30%{transform:scale(1.15) rotate(-3deg)}60%{transform:scale(1.08) rotate(2deg)}100%{transform:scale(1);filter:brightness(1.3)}}
+@keyframes valuePop{0%{opacity:0;transform:translateY(20px) scale(.5)}60%{opacity:1;transform:translateY(-5px) scale(1.1)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes sparkle{0%,100%{opacity:0}50%{opacity:1}}
+.chest-opening{animation:chestOpen .8s ease-out forwards}
+.chest-value-reveal{animation:valuePop .6s .4s ease-out both;font-size:28px;font-weight:900}
+.sparkle{animation:sparkle .3s ease-in-out;color:#e8a840;font-size:14px}
+.reveal-card{text-align:center;padding:24px;background:linear-gradient(135deg,#fff8e0,#fff3cd);border:2px solid #e8a840;border-radius:14px;margin:12px 0}
+.reveal-card .gain{color:#2a9d6e;font-size:32px;font-weight:900}
+.reveal-card .loss{color:#d4444a;font-size:32px;font-weight:900}
+.dialogue-box{background:linear-gradient(135deg,#f0f4ff,#e8f0ff);border:2px solid #3b6fd4;border-radius:12px;padding:14px 18px;margin:12px 0;font-size:15px;color:#2a3a5a;font-style:italic;box-shadow:0 2px 8px rgba(59,111,212,.12);position:relative}
+.dialogue-box::before{content:'\201C';position:absolute;top:-12px;left:16px;font-size:32px;color:#3b6fd4;font-weight:700;line-height:1}
+.dialogue-box .speaker{font-size:11px;color:#6a7a9a;font-style:normal;margin-bottom:4px;display:block}
+.result-box{text-align:center;padding:12px;background:#f8f9fa;border-radius:8px;margin:8px 0}
+.result-box .amount{font-size:26px;font-weight:700}
+.result-box .amount.pos{color:#2a9d6e}.result-box .amount.neg{color:#d4444a}
+.chest-info{display:flex;gap:12px;justify-content:center;margin:12px 0;font-size:14px}
+.chest-info .tag{padding:6px 14px;border-radius:6px;font-weight:600}
+.tag-public{background:#e8f0fa;color:#3b6fd4}.tag-private{background:#f0e8d8;color:#8b6914}
+input[type=range]{width:100%;height:8px;margin:8px 0;accent-color:#3b6fd4}
+.new-partner{background:#e0f0ff;border:2px solid #3b6fd4;border-radius:10px;padding:16px;margin:12px 0;text-align:center;animation:fadeIn .5s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.greeting{font-style:italic;font-size:15px;color:#3b6fd4;margin-top:8px}
+/* 双方收益对比面板 */
+.compare-panel{display:flex;align-items:stretch;gap:8px;margin:16px 0}
+.compare-side{flex:1;background:#f8f9fa;border:2px solid #e0e0d8;border-radius:12px;padding:14px 10px;text-align:center;position:relative;transition:all .3s}
+.compare-side.winner{background:linear-gradient(135deg,#fffde0,#fff9c4);border-color:#e8a840;box-shadow:0 2px 12px rgba(232,168,64,.2)}
+.compare-label{font-weight:700;font-size:15px;margin-bottom:8px;color:#2a2a2a}
+.compare-breakdown{font-size:13px}
+.breakdown-row{display:flex;justify-content:space-between;padding:3px 0;color:#6a6a60;font-size:12px}
+.breakdown-row span:last-child{font-weight:600}
+.breakdown-total{font-size:22px;font-weight:900;margin-top:6px;padding-top:6px;border-top:2px dashed #d8d8d0}
+.pos{color:#2a9d6e}.neg{color:#d4444a}
+.compare-vs{display:flex;align-items:center;font-weight:900;font-size:14px;color:#aaa;flex-shrink:0}
+.winner-badge{font-size:11px;color:#e8a840;font-weight:700;margin-top:6px;animation:fadeIn .6s}
+.partner-end{background:#fff0e0;border:2px solid #e8a840;border-radius:8px;padding:12px;margin:12px 0;text-align:center;animation:fadeIn .4s}
+.partner-end strong{color:#c07a20;font-size:15px}
+.partner-end p{font-size:13px;color:#8a6a20;margin-top:4px}
+.dialogue-line{padding:3px 0;font-size:14px}
+.dialogue-line+.dialogue-line{margin-top:2px;padding-top:5px;border-top:1px dotted #c0c8e0}
+</style></head><body><div id="app"></div>
+<script>
+let token='', gs={};
+
+async function api(path,body){
+  const h={'Content-Type':'application/json','X-Session-Id':token};
+  try {
+    const r=await fetch(path,{method:'POST',headers:h,body:body?JSON.stringify(body):undefined});
+    if (!r.ok) {
+      const err = await r.json().catch(()=>({error:'network_error'}));
+      throw new Error(err.error || err.msg || `HTTP ${r.status}`);
+    }
+    return r.json();
+  } catch(e) {
+    console.error('API error:', path, e.message);
+    document.getElementById('app').innerHTML =
+      `<div class="card" style="text-align:center"><h2>连接错误</h2>
+       <p>${e.message}</p><button class="btn btn-primary" onclick="location.reload()">刷新重试</button></div>`;
+    throw e;
+  }
+}
+
+async function init(){
+  const d=await api('/api/init_session'); token=d.session_token; newRound();
+}
+async function newRound(){
+  const d=await api('/api/new_round'); gs=d;
+  if(d.phase==='end'){ showEnd(d); return; }
+  showPickPublic(d);
+}
+function showEnd(d){
+  document.getElementById('app').innerHTML=`
+    <div class="card" style="text-align:center">
+      <h2>实验结束</h2>
+      <div class="big" style="color:#3b6fd4">${d.cumulative} 元</div>
+      <p style="color:#6a6a60">累计收益</p>
+      <form action="/survey"><button class="btn btn-primary" type="submit">填写问卷</button></form>
+    </div>`;}
+
+// ============ STEP 1: Blind pick public chest ============
+function showPickPublic(d){
+  let h='';
+  if(d.greeting){
+    h+=`<div class="new-partner">
+      <strong>新对手 #${d.agent_id}</strong>
+      <div class="greeting">"${d.greeting}"</div>
+    </div>`;
+  }
+  h+=`<div class="card"><div style="text-align:center">
+    <span style="font-size:12px;color:#6a6a60">第 ${d.round} 轮 | 合作第 ${d.partner_round} 轮</span>
+    <div class="role-badge ${d.role==='proposer'?'role-give':'role-recv'}">${d.role==='proposer'?'你是提议者（先选）':'你是回应者'}</div>
+    <p style="font-weight:600;margin:8px 0">盲选1个公共宝箱（共9个）：</p>
+    <div class="chest-grid">`;
+  for(let i=0;i<d.n_public;i++) h+=`<div class="chest" onclick="pickPublic(${i})" id="pub-${i}">?</div>`;
+  h+=`</div><p style="font-size:12px;color:#6a6a60;text-align:center">宝箱价值未知，选了才知道</p></div></div>`;
+  document.getElementById('app').innerHTML=h;
+}
+
+async function pickPublic(idx){
+  document.querySelectorAll('.chest').forEach(c=>c.classList.remove('picked'));
+  const chestEl = document.getElementById(`pub-${idx}`);
+  if(!chestEl) return;
+  chestEl.classList.add('picked','chest-opening');
+  const d=await api('/api/pick_public_chest',{chest_idx:idx}); gs={...gs,...d};
+  const gHuman=d.g_human; const isGain=gHuman>=0;
+
+  // 2秒开箱动画
+  setTimeout(()=>{
+    document.getElementById('app').innerHTML=`
+      <div class="card" style="text-align:center">
+        <span style="font-size:12px;color:#6a6a60">第 ${gs.round} 轮 — 公共宝箱揭晓</span>
+        <div class="reveal-card">
+          <div style="font-size:14px;color:#8a6a20;margin-bottom:8px">✨ 你的公共宝箱 ✨</div>
+          <div class="chest-value-reveal ${isGain?'gain':'loss'}">${isGain?'+':''}${gHuman.toFixed(0)}</div>
+          <div style="font-size:13px;color:#6a6a60;margin-top:4px">对方宝箱：${d.g_agent>=0?'+':''}${d.g_agent.toFixed(0)}</div>
+        </div>
+        <button class="btn btn-primary" onclick="showPickPrivate()" style="margin-top:12px;animation:fadeIn .5s .5s both">继续选私人宝箱 →</button>
+      </div>`;
+  },1200);
+}
+
+// ============ STEP 2: Blind pick private chest ============
+function showPickPrivate(){
+  document.getElementById('app').innerHTML=`
+    <div class="card"><div style="text-align:center">
+      <p style="font-weight:600;margin:8px 0">盲选1个私人宝箱（共3个）：</p>
+      <div class="chest-grid">
+        <div class="chest" onclick="pickPrivate(0)" id="priv-0">?</div>
+        <div class="chest" onclick="pickPrivate(1)" id="priv-1">?</div>
+        <div class="chest" onclick="pickPrivate(2)" id="priv-2">?</div>
+      </div>
+      <p style="font-size:12px;color:#6a6a60">私人宝箱归你自己，不影响公共池分配</p>
+    </div></div>`;
+}
+
+async function pickPrivate(idx){
+  document.querySelectorAll('.chest').forEach(c=>c.classList.remove('picked'));
+  const chestEl = document.getElementById(`priv-${idx}`);
+  if(!chestEl) return;
+  chestEl.classList.add('picked','chest-opening');
+  const d=await api('/api/pick_private_chest',{chest_idx:idx}); gs={...gs,...d};
+  const pHuman=d.p_human; const isGain=pHuman>=0;
+
+  // 2秒开箱动画
+  setTimeout(()=>{
+    document.getElementById('app').innerHTML=`
+      <div class="card" style="text-align:center">
+        <span style="font-size:12px;color:#6a6a60">第 ${gs.round} 轮 — 私人宝箱揭晓</span>
+        <div class="reveal-card">
+          <div style="font-size:14px;color:#8a6a20;margin-bottom:8px">🎁 你的私人宝箱 🎁</div>
+          <div class="chest-value-reveal ${isGain?'gain':'loss'}">${isGain?'+':''}${pHuman.toFixed(0)}</div>
+        </div>
+      </div>`;
+    // 1.5秒后进入下一阶段
+    setTimeout(()=>{
+      if(d.phase==='respond') showRespondPhase(d); else showProposePhase(d);
+    },1500);
+  },1200);
+}
+
+// ============ STEP 3a: Human proposes ============
+function showProposePhase(d){
+  const T=Math.round(d.T_public), isLoss=T<0;
+  const minA=-10;                     // A >= -10 恒成立
+  const maxA=T+10;                    // B = T-A >= -10 => A <= T+10
+  const defA=Math.round(T/2);
+  document.getElementById('app').innerHTML=`
+    <div class="card"><div style="text-align:center">
+      <div class="role-badge role-give">你是提议者</div>
+    </div>
+    <div class="chest-info">
+      <span class="tag tag-public">你的公共宝箱：<strong style="color:${d.g_human>=0?'#2a9d6e':'#d4444a'}">${d.g_human>=0?'+':''}${d.g_human.toFixed(0)}</strong></span>
+      <span class="tag tag-public">对方公共宝箱：<strong style="color:${d.g_agent>=0?'#2a9d6e':'#d4444a'}">${d.g_agent>=0?'+':''}${d.g_agent.toFixed(0)}</strong></span>
+      <span class="tag tag-private">你的私人宝箱：<strong style="color:${d.p_human>=0?'#2a9d6e':'#d4444a'}">${d.p_human>=0?'+':''}${d.p_human.toFixed(0)}</strong></span>
+    </div>
+    <div class="big" style="color:${isLoss?'#d4444a':'#3b6fd4'}">公共池：${T>=0?'+':''}${T} 元${isLoss?'（亏损，商量如何分担）':''}</div>
+    <p style="font-weight:600;margin-top:8px">${isLoss?'对方承担亏损（拖动选择）':'分给对方（拖动选择）'}：</p>
+    <input type="range" id="slider" min="${minA}" max="${maxA}" value="${defA}" step="1" oninput="updateSlider(${T},${isLoss})" style="width:100%;height:10px;margin:8px 0;accent-color:#3b6fd4">
+    <div style="display:flex;justify-content:space-between;font-size:14px;margin:4px 0">
+      <span style="color:#d4444a">${isLoss?'对方承担亏损':'给对方'}：<strong id="disp-A">${isLoss ? Math.abs(defA) : defA}</strong> 元</span>
+      <span style="color:#2a9d6e">${isLoss?'你承担亏损':'你留下'}：<strong id="disp-B">${isLoss ? Math.abs(T-defA) : T-defA}</strong> 元</span>
+    </div>
+    <p style="font-size:11px;color:#6a6a60;text-align:center">约束：双方最低 -10 元 | 私人宝箱另计：你 ${d.p_human>=0?'+':''}${d.p_human.toFixed(0)} 元</p>
+    <button class="btn btn-primary" onclick="submitPropose()">确认分配</button></div>`;
+}
+function updateSlider(T,isLoss){
+  const v=parseInt(document.getElementById('slider').value, 10);
+  document.getElementById('disp-A').textContent=isLoss?Math.abs(v):v;
+  document.getElementById('disp-B').textContent=isLoss?Math.abs(T-v):T-v;
+}
+async function submitPropose(){
+  const A=parseInt(document.getElementById('slider').value, 10);
+  const d=await api('/api/human_propose',{A_to_agent:A}); showResult(d);
+}
+
+// ============ STEP 3b: Human responds ============
+function showRespondPhase(d){
+  const A=d.agent_proposal.A_to_human, T=Math.round(d.T_public);
+  document.getElementById('app').innerHTML=`
+    <div class="card"><div style="text-align:center">
+      <div class="role-badge role-recv">你是回应者</div>
+    </div>
+    ${d.dialogue&&d.dialogue.length?d.dialogue.map(m=>`<div class="dialogue-box"><span class="speaker">对方说</span>${m}</div>`).join(''):''}
+    <div class="chest-info">
+      <span class="tag tag-public">你的公共宝箱：<strong style="color:${d.g_human>=0?'#2a9d6e':'#d4444a'}">${d.g_human>=0?'+':''}${d.g_human.toFixed(0)}</strong></span>
+      <span class="tag tag-public">对方公共宝箱：<strong style="color:${d.g_agent>=0?'#2a9d6e':'#d4444a'}">${d.g_agent>=0?'+':''}${d.g_agent.toFixed(0)}</strong></span>
+      <span class="tag tag-private">你的私人宝箱：<strong style="color:${d.p_human>=0?'#2a9d6e':'#d4444a'}">${d.p_human>=0?'+':''}${d.p_human.toFixed(0)}</strong></span>
+    </div>
+    <div class="big">公共池：${T>=0?'+':''}${T} 元</div>
+    <div class="big" style="color:#3b6fd4">对方分给你 <strong>${A>=0?'+':''}${A.toFixed(0)}</strong> 元</div>
+    <p style="text-align:center;color:#6a6a60;font-size:12px">对方自留 ${(T-A)>=0?'+':''}${(T-A).toFixed(0)} 元</p>
+    <p style="text-align:center;color:#d4444a;font-size:12px;font-weight:600">拒绝 = 双方各得 -10 且合作终止</p>
+    <div class="btn-row">
+      <button class="btn btn-accept" onclick="submitRespond(true)">接受</button>
+      <button class="btn btn-reject" onclick="submitRespond(false)">拒绝</button>
+    </div></div>`;
+}
+async function submitRespond(accept){const d=await api('/api/human_respond',{accept}); showResult(d);}
+
+// ============ STEP 4: Result (双方收益对比) ============
+function showResult(d){
+  api('/api/end_round').then(ed=>{
+    // 计算双方总收益
+    const humanTotal = d.payoff_human;
+    const agentTotal = d.payoff_agent;
+    const humanWon = humanTotal > agentTotal;
+    const agentWon = agentTotal > humanTotal;
+    const tie = Math.abs(humanTotal - agentTotal) < 0.5;
+
+    let h = `<div class="card"><div style="text-align:center">
+      <h2 style="margin-bottom:4px">${d.accepted ? '🤝 接受' : '💔 拒绝'}</h2>`;
+
+    // === 双方收益对比面板 ===
+    h += `<div class="compare-panel">
+      <div class="compare-side ${humanWon ? 'winner' : ''}">
+        <div class="compare-label">👤 你</div>
+        <div class="compare-breakdown">
+          <div class="breakdown-row"><span>公共池分得</span><span class="${(humanTotal - (d.p_human||0)) >= 0 ? 'pos' : 'neg'}">${(humanTotal - (d.p_human||0)) >= 0 ? '+' : ''}${(humanTotal - (d.p_human||0)).toFixed(0)} 元</span></div>
+          <div class="breakdown-row"><span>私人宝箱</span><span class="${(d.p_human||0) >= 0 ? 'pos' : 'neg'}">${(d.p_human||0) >= 0 ? '+' : ''}${(d.p_human||0).toFixed(0)} 元</span></div>
+          <div class="breakdown-total ${humanTotal >= 0 ? 'pos' : 'neg'}">${humanTotal >= 0 ? '+' : ''}${humanTotal.toFixed(0)} 元</div>
+        </div>
+        ${humanWon ? '<div class="winner-badge">👑 本轮胜出</div>' : ''}
+      </div>
+      <div class="compare-vs">VS</div>
+      <div class="compare-side ${agentWon ? 'winner' : ''}">
+        <div class="compare-label">🤖 对方</div>
+        <div class="compare-breakdown">
+          <div class="breakdown-row"><span>公共池分得</span><span class="${(agentTotal - (d.p_agent||0)) >= 0 ? 'pos' : 'neg'}">${(agentTotal - (d.p_agent||0)) >= 0 ? '+' : ''}${(agentTotal - (d.p_agent||0)).toFixed(0)} 元</span></div>
+          <div class="breakdown-row"><span>私人宝箱</span><span class="${(d.p_agent||0) >= 0 ? 'pos' : 'neg'}">${(d.p_agent||0) >= 0 ? '+' : ''}${(d.p_agent||0).toFixed(0)} 元</span></div>
+          <div class="breakdown-total ${agentTotal >= 0 ? 'pos' : 'neg'}">${agentTotal >= 0 ? '+' : ''}${agentTotal.toFixed(0)} 元</div>
+        </div>
+        ${agentWon ? '<div class="winner-badge">👑 本轮胜出</div>' : ''}
+      </div>
+    </div>`;
+
+    if(tie) h += `<div style="text-align:center;color:#8a6a20;font-weight:600;margin:8px 0">🤝 平局</div>`;
+
+    // === Agent对话 ===
+    if(d.dialogue && d.dialogue.length){
+      h += `<div class="dialogue-box">`;
+      d.dialogue.forEach(m => { h += `<div class="dialogue-line">"${m}"</div>`; });
+      h += `</div>`;
+    }
+
+    // === 累计收益（双人） ===
+    h += `<div style="display:flex;gap:12px;margin-top:16px">
+      <div style="flex:1;text-align:center;background:#f0f4ff;border-radius:10px;padding:10px">
+        <div style="font-size:12px;color:#6a6a60">你的累计（本搭档）</div>
+        <div style="font-size:20px;font-weight:700;color:#3b6fd4">${(d.partner_human_cumul||0) >= 0 ? '+' : ''}${(d.partner_human_cumul||0).toFixed(0)} 元</div>
+      </div>
+      <div style="flex:1;text-align:center;background:#fff8f0;border-radius:10px;padding:10px">
+        <div style="font-size:12px;color:#6a6a60">对方累计</div>
+        <div style="font-size:20px;font-weight:700;color:#e8a840">${(d.partner_agent_cumul||0) >= 0 ? '+' : ''}${(d.partner_agent_cumul||0).toFixed(0)} 元</div>
+      </div>
+    </div>`;
+    h += `<div style="text-align:center;margin-top:8px">
+      <span style="font-size:12px;color:#8a8a80">全程累计：</span>
+      <strong style="color:#3b6fd4">${d.cumulative >= 0 ? '+' : ''}${d.cumulative.toFixed(0)} 元</strong>
+    </div>`;
+
+    if(ed.need_new_agent){
+      h += `<div class="partner-end">
+        <strong>合作关系结束</strong>
+        <p>下一轮将匹配新对手</p>
+      </div>`;
+    }
+
+    h += `<button class="btn btn-primary" onclick="newRound()">继续下一轮</button></div></div>`;
+    document.getElementById('app').innerHTML = h;
+
+    // 记录本轮数据(方便后续分析)
+    console.log('Round result:', {
+      round: gs.round, partner: gs.partner_round,
+      accepted: d.accepted, humanTotal, agentTotal,
+      pHuman: d.p_human, pAgent: d.p_agent,
+      cumulative: d.cumulative
+    });
+  }).catch(e => {
+    console.error('end_round failed:', e);
+    document.getElementById('app').innerHTML =
+      '<div class="card" style="text-align:center"><h2>网络错误</h2>' +
+      '<p>回合结束失败，请刷新重试</p>' +
+      '<button class="btn btn-primary" onclick="location.reload()">刷新重试</button></div>';
+  });
+}
+
+init();
+</script></body></html>

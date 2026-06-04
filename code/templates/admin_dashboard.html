@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>管理仪表盘 - 合作探宝</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Noto Sans SC',sans-serif;font-size:13px;color:#c8ccd4;background:#0f1117;padding:24px}
+h2{color:#5b8dee;margin-bottom:16px}.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+.card{background:#1a1d27;border:1px solid #2a2f45;border-radius:8px;padding:16px}
+.card .label{font-size:11px;color:#8a8f9a}.card .value{font-size:24px;font-weight:700;margin-top:4px;color:#44b478}
+table{width:100%;border-collapse:collapse;margin:16px 0}th{background:#22263a;padding:8px;text-align:left;color:#8a8f9a}td{padding:8px;border-bottom:1px solid #2a2f45}
+.btn{display:inline-block;padding:8px 18px;background:#5b8dee;color:#fff;text-decoration:none;border-radius:6px;font-size:13px;margin-right:8px}
+</style></head><body>
+<h2>合作探宝 — 管理仪表盘</h2>
+<div class="cards">
+  <div class="card"><div class="label">Agent池</div><div class="value">{{ pool_size }}</div></div>
+  <div class="card"><div class="label">活跃会话</div><div class="value" style="color:#e8a840">{{ sessions|length }}</div></div>
+</div>
+<h3 style="color:#44b4a0;margin:16px 0 8px">活跃会话</h3>
+<table>
+<tr><th>会话ID</th><th>总轮次</th><th>合作轮</th><th>累计</th><th>Agent ID</th></tr>
+{% for sid, s in sessions.items() %}
+<tr><td>{{ sid }}</td><td>{{ s.round }}</td><td>{{ s.partner }}</td><td>{{ s.cumul }}</td><td>{{ s.agent_id }}</td></tr>
+{% endfor %}
+</table>
+<a href="/admin/export" class="btn">导出JSON</a>
+<a href="/admin/logout" class="btn" style="background:#e0556a">退出</a>
+</body></html>

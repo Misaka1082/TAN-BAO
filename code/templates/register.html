@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>注册 - 合作探宝</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Noto Sans SC',sans-serif;font-size:15px;color:#2a2a2a;background:#f5f5f0;display:flex;align-items:center;justify-content:center;min-height:100vh}
+.card{background:#fff;border:1px solid #d8d8d0;border-radius:14px;padding:28px 24px;max-width:560px;width:100%;margin:20px}
+h2{font-size:20px;text-align:center;margin-bottom:16px;color:#3b6fd4}
+label{display:block;font-size:13px;color:#6a6a60;margin:8px 0 4px}
+input,select{width:100%;padding:8px 10px;border:1px solid #d8d8d0;border-radius:6px;font-size:14px;margin-bottom:4px}
+input:focus,select:focus{outline:none;border-color:#3b6fd4}
+.svo-box{background:#f8f9fa;border-radius:8px;padding:16px;margin:16px 0}
+.svo-box p{text-align:center;font-weight:600;margin-bottom:8px}
+.svo-labels{display:flex;justify-content:space-between;font-size:11px;color:#6a6a60;margin-bottom:4px}
+#svo-result{text-align:center;font-size:14px;font-weight:600;margin:8px 0}
+.btn{display:block;width:100%;padding:12px;background:#3b6fd4;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;margin-top:12px}
+.btn:hover{filter:brightness(1.1)}
+</style></head><body>
+<div class="card"><h2>基本信息</h2>
+<form method="post">
+  <label>被试编号（可留空）</label><input name="subject_code" placeholder="如 S001">
+  <div style="display:flex;gap:12px">
+    <div style="flex:1"><label>年龄</label><input name="age" type="number" min="16" max="80"></div>
+    <div style="flex:1"><label>性别</label><select name="gender"><option value="">请选择</option><option value="M">男</option><option value="F">女</option><option value="O">其他</option></select></div>
+  </div>
+  <label>教育程度</label><select name="education"><option value="">请选择</option><option value="highschool">高中及以下</option><option value="bachelor">本科</option><option value="master">硕士</option><option value="doctor">博士</option></select>
+  <div class="svo-box">
+    <p>分配偏好（1题）</p><p style="font-size:13px;color:#6a6a60;text-align:center">选择最偏好的分配方式（你 vs 对方）</p>
+    <div class="svo-labels"><span>竞争</span><span>个人</span><span>公平</span><span>亲社会</span><span>利他</span></div>
+    <input type="range" name="svo_value" min="0" max="100" value="50" step="1" style="width:100%;height:6px;accent-color:#3b6fd4" oninput="updateSVO()">
+    <div style="display:flex;justify-content:space-between;font-size:11px"><span>你:100 对方:50</span><span>你:100 对方:80</span><span>你:100 对方:100</span><span>你:80 对方:100</span><span>你:50 对方:100</span></div>
+    <div id="svo-result"></div>
+  </div>
+  <button class="btn" type="submit">确认并开始</button>
+</form></div>
+<script>
+function updateSVO(){const v=parseInt(document.querySelector('[name=svo_value]').value);const l=[{max:15,t:'竞争者',c:'#d4444a'},{max:40,t:'个人主义者',c:'#c07a20'},{max:65,t:'亲社会者',c:'#3b6fd4'},{max:85,t:'亲社会偏利他',c:'#2a9d6e'},{max:100,t:'利他者',c:'#2a9d6e'}];const m=l.find(x=>v<=x.max);document.getElementById('svo-result').innerHTML=`<span style="color:${m.c}">${m.t}</span>`}
+updateSVO();
+</script></body></html>

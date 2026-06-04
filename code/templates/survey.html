@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>问卷 - 合作探宝</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Noto Sans SC',sans-serif;font-size:15px;color:#2a2a2a;background:#f5f5f0;display:flex;align-items:center;justify-content:center;min-height:100vh}
+.card{background:#fff;border:1px solid #d8d8d0;border-radius:14px;padding:28px 24px;max-width:560px;width:100%;margin:20px}
+h2{font-size:20px;text-align:center;margin-bottom:16px;color:#3b6fd4}
+.q{margin:16px 0}.q p{font-weight:600;margin-bottom:6px}
+.likert{display:flex;gap:8px;justify-content:center}
+.likert label{display:flex;flex-direction:column;align-items:center;cursor:pointer;padding:6px 10px;border:1px solid #d8d8d0;border-radius:6px;font-size:12px}
+.likert input:checked+span{color:#3b6fd4;font-weight:700}
+.likert label:has(input:checked){border-color:#3b6fd4;background:#e8effa}
+textarea{width:100%;padding:8px;border:1px solid #d8d8d0;border-radius:6px;font-size:14px;min-height:80px;resize:vertical}
+.btn{display:block;width:100%;padding:12px;background:#3b6fd4;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;margin-top:16px}
+.btn:hover{filter:brightness(1.1)}
+</style></head><body>
+<div class="card"><h2>感受问卷</h2>
+<form method="post">
+<div class="q"><p>你觉得对手分配公平吗？</p><div class="likert">
+<label><input type="radio" name="fairness" value="1" required><span>很不公平</span></label>
+<label><input type="radio" name="fairness" value="2"><span>不太公平</span></label>
+<label><input type="radio" name="fairness" value="3"><span>一般</span></label>
+<label><input type="radio" name="fairness" value="4"><span>比较公平</span></label>
+<label><input type="radio" name="fairness" value="5"><span>非常公平</span></label>
+</div></div>
+<div class="q"><p>对手的行为可预测吗？</p><div class="likert">
+<label><input type="radio" name="predictability" value="1" required><span>完全不可预测</span></label>
+<label><input type="radio" name="predictability" value="2"><span>较难预测</span></label>
+<label><input type="radio" name="predictability" value="3"><span>一般</span></label>
+<label><input type="radio" name="predictability" value="4"><span>较可预测</span></label>
+<label><input type="radio" name="predictability" value="5"><span>完全可预测</span></label>
+</div></div>
+<div class="q"><p>你喜欢这些对手吗？</p><div class="likert">
+<label><input type="radio" name="like" value="1" required><span>很不喜欢</span></label>
+<label><input type="radio" name="like" value="2"><span>不太喜欢</span></label>
+<label><input type="radio" name="like" value="3"><span>一般</span></label>
+<label><input type="radio" name="like" value="4"><span>比较喜欢</span></label>
+<label><input type="radio" name="like" value="5"><span>非常喜欢</span></label>
+</div></div>
+<div class="q"><p>你愿意与这些对手再次合作吗？</p><div class="likert">
+<label><input type="radio" name="cooperation" value="1" required><span>完全不愿意</span></label>
+<label><input type="radio" name="cooperation" value="2"><span>不太愿意</span></label>
+<label><input type="radio" name="cooperation" value="3"><span>一般</span></label>
+<label><input type="radio" name="cooperation" value="4"><span>比较愿意</span></label>
+<label><input type="radio" name="cooperation" value="5"><span>非常愿意</span></label>
+</div></div>
+<div class="q"><p>你认为对手为什么那样分配？（选填）</p><textarea name="open_ended" placeholder="简单说说..."></textarea></div>
+<button class="btn" type="submit">提交</button>
+</form></div></body></html>

@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>合作探宝 · 项目报告</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;700;900&family=Noto+Sans+SC:wght@300;400;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+:root{
+  --blue:#3b6fd4;--green:#2a9d6e;--red:#d4444a;--gold:#b8860b;
+  --warm:#f5f5f0;--text:#2a2a2a;--gray:#6a6a60;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans SC','PingFang SC','Microsoft YaHei',sans-serif;background:#e0e0d8;display:flex;flex-direction:column;align-items:center;min-height:100vh}
+#toolbar{position:sticky;top:0;z-index:100;background:#fff;width:100%;padding:8px 20px;display:flex;gap:12px;align-items:center;border-bottom:1px solid #ccc;font-size:13px;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+#toolbar span{font-weight:700;margin-right:8px}
+#toolbar button{padding:6px 14px;border:1.5px solid #ccc;border-radius:6px;background:#fff;cursor:pointer;font-size:12px;transition:.15s}
+#toolbar button:hover{background:#f0f0e8}
+#toolbar select{padding:6px 10px;border:1.5px solid #ccc;border-radius:6px;font-size:12px}
+#stage-wrap{width:100%;display:flex;justify-content:center;padding:30px 0 90px}
+#stage{width:1920px;height:1080px;background:#fff;position:relative;overflow:hidden;box-shadow:0 4px 40px rgba(0,0,0,.15)}
+.slide{position:absolute;inset:0;display:flex;flex-direction:column;padding:100px 150px}
+.slide.hidden{display:none}
+h1{font-family:'Noto Serif SC','SimSun',serif;font-size:96px;font-weight:900;color:var(--text);line-height:1.1;letter-spacing:-1px}
+h1 em{font-style:normal;color:var(--blue)}
+h2{font-family:'Noto Serif SC','SimSun',serif;font-size:56px;color:var(--text);margin-bottom:8px}
+h3{font-size:28px;color:var(--blue);margin-bottom:8px;font-weight:600}
+.sub{font-size:22px;color:var(--gray);font-weight:400;margin-bottom:40px;line-height:1.6}
+.pn{position:absolute;bottom:50px;right:150px;font-size:16px;color:var(--gray);font-family:'JetBrains Mono',monospace}
+.cover{background:var(--warm);justify-content:center;align-items:flex-start}
+.cover h1{margin-bottom:20px}
+.cover .meta{margin-top:50px;display:flex;gap:30px;font-size:18px;color:var(--gray)}
+.cover .meta b{color:var(--blue);margin-right:4px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:30px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:24px}
+.grid4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:20px}
+.card{background:var(--warm);border-radius:10px;padding:28px 32px}
+.card .num{font-size:48px;font-weight:900;color:var(--blue);font-family:'JetBrains Mono',monospace;line-height:1.1}
+.card .num.red{color:var(--red)}
+.card .num.green{color:var(--green)}
+.card .num.gold{color:var(--gold)}
+.card .lab{font-size:16px;color:var(--gray);margin-top:6px;line-height:1.4}
+table{width:100%;border-collapse:collapse;font-size:18px;margin-top:20px}
+th{background:var(--blue);color:#fff;padding:12px 16px;text-align:center;font-weight:600;font-size:16px}
+td{padding:10px 16px;text-align:center;border-bottom:1px solid #e0e0d8;font-size:17px}
+td:first-child{text-align:left;font-weight:600;font-family:'JetBrains Mono',monospace;font-size:15px}
+tr:nth-child(even){background:var(--warm)}
+.tag{display:inline-block;padding:3px 10px;border-radius:4px;font-size:13px;font-weight:600}
+.tag-k{background:#e0f0e8;color:var(--green)}
+.tag-d{background:#f0e0e0;color:var(--red)}
+.chart-row{display:flex;gap:20px;align-items:flex-end;margin-top:20px}
+.bar{flex:1;text-align:center}
+.bar .val{font-family:'JetBrains Mono',monospace;font-size:24px;font-weight:700;color:var(--blue);margin-bottom:6px}
+.bar .fill{height:8px;background:var(--blue);border-radius:4px;min-width:4px}
+.bar .lbl{font-size:13px;color:var(--gray);margin-top:8px}
+.cols{display:flex;gap:40px}
+.cols .col{flex:1}
+.cols .col h3{margin-bottom:16px}
+.bullet{font-size:18px;color:var(--text);line-height:2;padding-left:20px}
+.bullet li{margin-bottom:4px}
+.bullet li::marker{color:var(--blue)}
+</style>
+</head>
+<body>
+
+<div id="toolbar">
+  <span>合作探宝 · 项目报告</span>
+  <button onclick="prev()">←</button>
+  <select id="sel" onchange="go(parseInt(this.value))"></select>
+  <button onclick="next()">→</button>
+  <span style="flex:1"></span>
+  <span style="font-size:11px;color:var(--gray)">共 <b id="total">0</b> 页 · ←→ 翻页 · Home/End 跳转</span>
+</div>
+
+<div id="stage-wrap"><div id="stage"></div></div>
+
+<script>
+const S=[];
+function add(title,html,bg){S.push({title,html:html+(bg?` style="background:${bg}"`:''),bg});}
+
+// 1. Cover
+add('封面',`
+<h1>合作<em>探宝</em></h1>
+<div class="sub">多轮交替博弈实验 —— 基于8参数ARW-PE学习引擎的<br>异质性Agent合作行为研究平台</div>
+<div class="meta"><span><b>版本</b> v4.3</span><span><b>日期</b> 2026-06</span><span><b>Agent池</b> 10,000</span><span><b>参数</b> 8</span></div>
+`,'#f5f5f0');
+
+// 2. 研究问题
+add('研究问题',`
+<h2>核心研究问题</h2>
+<div class="sub">人在合作过程中如何学习推断对手的"好 vs 坏"，并据此做出适应性回应？</div>
+<div class="cols">
+<div class="col"><h3>区别于传统UG</h3><ul class="bullet"><li>传统最后通牒博弈关注<strong>单次</strong>公平判断</li><li>本研究关注<strong>跨越时间</strong>的推断过程</li><li>"经过这几轮互动，我判断这个人是什么合作者？"</li></ul></div>
+<div class="col"><h3>核心实验操纵</h3><ul class="bullet"><li>系统化改变Agent在行为梯度上的位置</li><li>观测被试的合作行为如何随Agent"性格"变化</li><li>被试面对连续行为空间中的Agent，非固定类型</li></ul></div>
+</div>
+`);
+
+// 3. 博弈机制
+add('博弈机制',`
+<h2>博弈机制：合作探宝</h2>
+<div class="sub">每轮流程：宝箱生成 → 盲选 → 提议 → 回应 → 结算</div>
+<div class="grid3">
+<div class="card"><div class="num green">+9</div><div class="lab">公共宝箱<br>Uniform(-5, 25) × 9个</div></div>
+<div class="card"><div class="num gold">+3</div><div class="lab">私人宝箱<br>每人3个，盲选1个</div></div>
+<div class="card"><div class="num">T = </div><div class="lab">公共池 = g₁ + g₂<br>提议者分配 A + B = T</div></div>
+</div>
+<div style="margin-top:40px" class="grid2">
+<div class="card"><div class="lab" style="font-size:18px"><strong>接受</strong> → 双方按分配 + 私人宝箱</div></div>
+<div class="card" style="border:2px solid var(--red)"><div class="lab" style="font-size:18px;color:var(--red)"><strong>拒绝</strong> → 双方各-10 + 私人宝箱 + 合作终止</div></div>
+</div>
+<div style="margin-top:30px;font-size:16px;color:var(--gray);text-align:center">角色每轮交替 · 第6轮起随机终止 p = (r-5)×5% · 30轮/会话 · ~4搭档</div>
+`);
+
+// 4. 理论根基
+add('理论根基',`
+<h2>理论根基：20个参数的来源</h2>
+<div class="sub">v2.0 原始引擎，8个显性(触发对话) + 12个隐性(仅行为体现)</div>
+<div class="grid2">
+<div><h3>显性参数 (8)</h3>
+<table><tr><th>参数</th><th>范围</th><th>文献锚点</th></tr>
+<tr><td>alpha</td><td>[0,1]</td><td>Fehr-Schmidt (1999) QJE</td></tr>
+<tr><td>tau</td><td>[0,1]</td><td>Oosterbeek et al. (2004)</td></tr>
+<tr><td>sigma_s</td><td>[-1,1]</td><td>Kahneman-Tversky (1979)</td></tr>
+<tr><td>rho_pos/neg</td><td>[0,2]</td><td>Rabin (1993) AER</td></tr>
+<tr><td>lam</td><td>{.125,.25,.5,1}</td><td>Rescorla-Wagner (1972)</td></tr>
+<tr><td>eps</td><td>{0,.25,.5,.75}</td><td>Kahneman (2011)</td></tr>
+<tr><td>self_contrib</td><td>[0,1]</td><td>Oliver (2024) 应得效应</td></tr>
+</table></div>
+<div><h3>隐性参数 (12)</h3>
+<table><tr><th>参数</th><th>范围</th><th>文献锚点</th></tr>
+<tr><td>theta</td><td>[0,1]</td><td>Camerer CH (2004)</td></tr>
+<tr><td>phi</td><td>[0,1]</td><td>适应性期望</td></tr>
+<tr><td>omega</td><td>[0,1]</td><td>Gottman (1999)</td></tr>
+<tr><td>gamma</td><td>[0,1]</td><td>内疚厌恶</td></tr>
+<tr><td>nu</td><td>[0,1]</td><td>个人规范</td></tr>
+<tr><td>kappa</td><td>[0,1]</td><td>Baumeister (2001)</td></tr>
+<tr><td>eta</td><td>[0,1]</td><td>双学习率</td></tr>
+</table></div>
+</div>
+`);
+
+// 5. 8参数详解 (1)
+add('8参数详解 (1/3)',`
+<h2>8参数详解：alpha · tau · sigma_s</h2>
+<div class="sub">v4.3 最终保留的8个核心参数 | 分布、数学关系、行为效应</div>
+<div class="grid3">
+<div class="card">
+  <h3 style="margin-top:0">alpha 利他基准</h3>
+  <div class="num">0.462</div><div class="lab">mean · Beta(3,3.5) · [0,1]</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    <strong>Proposer:</strong> alpha_eff 基准<br>
+    <strong>Private chest:</strong> 调制方向<br>
+    <strong>r = +0.860</strong> → mean_offer<br>
+    AIC/BIC <span class="tag tag-k">5/5</span>
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">tau 公正需求</h3>
+  <div class="num">0.417</div><div class="lab">mean · Beta(2.5,3.5) · [0,1]</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    <strong>Responder:</strong> beta_eff 基准<br>
+    <strong>33% > 0.5</strong> (分布优化后)<br>
+    <strong>r = −0.823</strong> → accept_rate<br>
+    dAIC = +392 (最强单行为驱动)
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">sigma_s 贫富反应</h3>
+  <div class="num">0.001</div><div class="lab">mean · N(0,0.35) · [-1,1]</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    <strong>30% 零膨胀</strong> (分布优化后)<br>
+    adjustment = σ × (T−15)/30<br>
+    <strong>r = −0.347</strong> → first_offer<br>
+    AIC/BIC <span class="tag tag-k">5/5</span>
+  </div>
+</div>
+</div>
+`);
+
+// 6. 8参数详解 (2)
+add('8参数详解 (2/3)',`
+<h2>8参数详解：rho · lam · eps</h2>
+<div class="sub">离散参数 | 加权分布 | 动态效应</div>
+<div class="grid3">
+<div class="card">
+  <h3 style="margin-top:0">rho 统一互惠</h3>
+  <div class="num gold">0.725</div><div class="lab">mean · {-0.5:10%, 0:10%, 0.5:35%, 1:30%, 2:15%}</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    R>0.05 → 更慷慨/更宽容<br>
+    R<-0.05 → 报复性提高要求<br>
+    <strong>r = +0.293</strong> → sensitivity<br>
+    背叛后出价暴跌 −19.5% (lam=1时)
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">lam 记忆/学习率</h3>
+  <div class="num">0.452</div><div class="lab">mean · {0.125:15%, 0.25:35%, 0.5:30%, 1:21%}</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    R += lam × w × PE × 3.0<br>
+    R *= 0.995<br>
+    E_adj += lam × lr × Δ<br>
+    <strong>动态验证: R(15轮)=0.13~1.0</strong><br>
+    8倍差异
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">eps 行为随机性</h3>
+  <div class="num">0.375</div><div class="lab">mean · {0, 0.25, 0.5, 0.75} 各25%</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    random() < eps → 随机出价<br>
+    <strong>r = +0.781</strong> → offer_std<br>
+    v4.3 _disc修复: <strong>eps=0.75曾缺失</strong><br>
+    AIC/BIC <span class="tag tag-k">4/5</span>
+  </div>
+</div>
+</div>
+`);
+
+// 7. 8参数详解 (3)
+add('8参数详解 (3/3)',`
+<h2>8参数详解：self_contrib · omega · 交互总图</h2>
+<div class="sub">连续参数 + 8参数间的完整数学交互关系</div>
+<div class="grid2">
+<div class="card">
+  <h3 style="margin-top:0">self_contrib 贡献权重</h3>
+  <div class="num">0.500</div><div class="lab">mean · Uniform(0,1)</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    <strong>Proposer:</strong> α −= sc × (cr−0.5) × 0.5<br>
+    <strong>Responder:</strong> β += sc × (cr−0.5) × 0.5<br>
+    <em>符号相反！两个方向正确</em><br>
+    <strong>r = +0.386</strong> → sensitivity<br>
+    AIC/BIC <span class="tag tag-k">5/5</span>
+  </div>
+</div>
+<div class="card">
+  <h3 style="margin-top:0">omega 修复/情绪</h3>
+  <div class="num">0.455</div><div class="lab">mean · Beta(2.5,3) · [0,1]</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    <strong>修复:</strong> R<−0.3时概率性抬高出价<br>
+    (v4.3阈值从−0.5降至−0.3)<br>
+    <strong>情绪:</strong> gap>0.1时激活<br>
+    AIC/BIC <span class="tag tag-k">3/5</span>
+  </div>
+</div>
+</div>
+<div class="card" style="margin-top:20px;font-size:14px;font-family:'JetBrains Mono',monospace;line-height:1.8;text-align:center">
+  propose: α_eff = α + σ×ΔT − sc×Δcr + 0.35×(α-0.5)×Δp + ρ×R×0.3 + guilt_push + ω_repair(R) + ε_rand<br>
+  respond: β_eff = τ + σ×ΔT + sc×Δcr − 0.25×(α-0.5)×Δp − ρ×R×0.15 + ω×gap×1.2 + ε_rand<br>
+  ARW-PE: R += λ×w×PE×3.0 | R×=0.995 | E_adj += λ×lr×(obs−E_adj)
+</div>
+`);
+
+// 8. Agent池
+add('Agent池：LHS抽样',`
+<h2>Agent池：LHS × 10,000</h2>
+<div class="sub">Latin Hypercube Sampling + Iman-Conover秩相关</div>
+<div class="grid2">
+<div><h3>为什么用LHS？</h3><ul class="bullet"><li>8维参数空间需要均匀覆盖</li><li>简单随机抽样有"聚集效应"</li><li>LHS每维等分为N区间 → 保证每个百分位都有Agent</li><li>6维LHS → 逆变换采样 → 离散化</li></ul></div>
+<div><h3>Iman-Conover</h3><ul class="bullet"><li>仅保留 alpha ↔ tau = 0.35 关联</li><li>Cholesky分解目标矩阵 → 多元正态 → 按秩映射</li><li>保证边际分布不变，仅调整秩结构</li></ul></div>
+</div>
+<div class="grid4" style="margin-top:30px">
+<div class="card"><div class="num">10,000</div><div class="lab">总Agent数</div></div>
+<div class="card"><div class="num gold">5</div><div class="lab">离散参数层级</div></div>
+<div class="card"><div class="num green">0.335</div><div class="lab">alpha-tau相关性</div></div>
+<div class="card"><div class="num">30%</div><div class="lab">sigma_s零膨胀</div></div>
+</div>
+`);
+
+// 9. 参数精简
+add('参数精简：20→8',`
+<h2>参数精简：AIC/BIC 逐步删除法</h2>
+<div class="sub">20参数 → v3(12参数) → v4(8参数)</div>
+<div class="chart-row">
+<div class="bar"><div class="val">20</div><div class="fill" style="width:100%;height:40px"></div><div class="lbl">v2.0 原始设计</div></div>
+<div class="bar"><div class="val" style="font-size:16px;color:var(--gray)">→</div><div style="height:40px"></div><div class="lbl"></div></div>
+<div class="bar"><div class="val">12</div><div class="fill" style="width:60%;height:40px"></div><div class="lbl">v3.0 第一轮删减</div></div>
+<div class="bar"><div class="val" style="font-size:16px;color:var(--gray)">→</div><div style="height:40px"></div><div class="lbl"></div></div>
+<div class="bar"><div class="val">8</div><div class="fill" style="width:40%;height:40px"></div><div class="lbl">v4.0 第二轮删减</div></div>
+</div>
+<div style="margin-top:30px;font-size:16px;color:var(--text);line-height:2">
+<strong>方法：</strong>AIC = n·ln(RSS/n) + 2k | n=300 (Agent数) | ΔAIC>2 → KEEP<br>
+<strong>核心发现：</strong>删参数反而让因果链更清晰 — v2中α→offer r=+0.144 → v4.3中 r=+0.860 (×6倍)</div>
+`);
+
+// 10. 精简效果
+add('精简效果对比',`
+<h2>精简效果：删参数反而更好</h2>
+<table>
+<tr><th>指标</th><th>v2.0 (20p)</th><th>v4.3 (8p)</th><th>改善倍数</th></tr>
+<tr><td>alpha → mean_offer r</td><td>+0.144</td><td style="color:var(--blue);font-weight:700">+0.860</td><td>×6.0</td></tr>
+<tr><td>tau → accept_rate r</td><td>−0.510</td><td style="color:var(--blue);font-weight:700">−0.823</td><td>×1.6</td></tr>
+<tr><td>eps → offer_std r</td><td>+0.720</td><td style="color:var(--blue);font-weight:700">+0.781</td><td>×1.1</td></tr>
+<tr><td>多元 R²</td><td>+0.096</td><td style="color:var(--blue);font-weight:700">+0.591</td><td>×6.2</td></tr>
+<tr><td>参数数量</td><td>20</td><td style="color:var(--blue);font-weight:700">8</td><td>−60%</td></tr>
+</table>
+<div class="card" style="margin-top:30px;font-size:16px;color:var(--text);line-height:1.8">
+  <strong>关键教训：</strong>v2中多个参数竞争同一行为维度（gamma+nu+alpha都驱动出价），互相抵消。<br>
+  删除冗余参数后，alpha的因果效应直接暴露。私人宝箱效应"删了又补"：<br>
+  AIC/BIC衡量个体差异贡献，通用心理规律（固定系数+alpha调制）不会被检测到。
+</div>
+`);
+
+// 11. 决策引擎
+add('决策引擎：ARW-PE',`
+<h2>决策引擎：ARW-PE v4.3</h2>
+<div class="sub">Propose (7步) + Respond (6步) + ARW-PE学习 (3层)</div>
+<div class="grid2">
+<div class="card"><h3>Propose 流水线</h3><ul class="bullet"><li>alpha基准</li><li>+ sigma_s × (T−15)/30</li><li>− self_contrib × (cr−0.5)×0.5</li><li>+ 0.35×(α−0.5)×(p−10)/30</li><li>+ rho × R × 0.3 (if |R|>0.05)</li><li>+ guilt_push + norm_floor</li><li>+ omega_repair (if R<−0.3)</li><li>+ eps_random</li></ul></div>
+<div class="card"><h3>ARW-PE 学习</h3><ul class="bullet"><li>PE = observed − expected</li><li>R += lam × w × PE × 3.0</li><li>R *= 0.995</li><li>E_adj += lam × 0.08 × Δ</li><li>sigmoid factor = 5 (v4.3)</li><li>w = 0.6 (proposer) / 0.4 (responder)</li></ul></div>
+</div>
+<div class="card" style="margin-top:20px;font-size:14px;font-family:'JetBrains Mono',monospace;text-align:center">
+  S = T + 20 | A = −10 + α_eff × S | offered = (A+10)/S | accept = offered ≥ clamp(β_eff, 0, 0.75+α×0.1)
+</div>
+`);
+
+// 12. PCA
+add('行为梯度：PCA',`
+<h2>行为人格梯度：PCA 降维</h2>
+<div class="sub">5,000 Agent × 180标准化对手 × 20轮冻结场景 → 9维行为签名 → 3主成分</div>
+<table>
+<tr><th>PC</th><th>特征值</th><th>方差%</th><th>累积%</th><th>主导特征</th><th>Bootstrap</th></tr>
+<tr><td>PC1</td><td>2.84</td><td>31.6%</td><td>31.6%</td><td>resp_MAO(+) prop_offer_std(+) resp_accept(−)</td><td><span class="tag tag-k">全部STABLE</span></td></tr>
+<tr><td>PC2</td><td>2.57</td><td>28.6%</td><td>60.2%</td><td>prop_offer_std(+) sensitivity_std(+) MAO_std(+)</td><td>符号翻转(正常)</td></tr>
+<tr><td>PC3</td><td>1.35</td><td>15.0%</td><td>75.2%</td><td>prop_sensitivity(+) offer_trend(−)</td><td><span class="tag tag-k">全部STABLE</span></td></tr>
+</table>
+<div style="margin-top:20px;font-size:15px;color:var(--gray);text-align:center">
+  Kaiser准则保留3成分 | Bootstrap 500次重采样 | PC1+PC3全部STABLE
+</div>
+`);
+
+// 13. 聚类
+add('聚类：k=2',`
+<h2>Silhouette 聚类：k=2 最优</h2>
+<div class="sub">Silhouette 扫描 k=2~8 | 最优 k=2 (0.420，历史最高值)</div>
+<div class="grid2">
+<div class="card" style="text-align:center">
+  <div class="num green">~80%</div>
+  <div class="lab" style="font-size:20px;font-weight:700">Socially Responsive</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    高波动 · 高敏感性 · 行为由对手驱动<br>
+    互惠机制活跃 · 被试行为塑造Agent行为<br>
+    <strong>学习是渐进式、交互式的</strong>
+  </div>
+</div>
+<div class="card" style="text-align:center">
+  <div class="num">~20%</div>
+  <div class="lab" style="font-size:20px;font-weight:700">Internally Guided</div>
+  <div style="margin-top:12px;font-size:15px;color:var(--text);line-height:1.6">
+    低波动 · 低敏感性 · 行为由自身参数驱动<br>
+    主要由 alpha/tau 决定 · 稳定的行为基线<br>
+    <strong>学习是快速、稳定的</strong>
+  </div>
+</div>
+</div>
+<div style="margin-top:20px;font-size:14px;color:var(--gray);text-align:center">
+  心理学构念映射：Snyder 自我监控 (1974) | Witkin 场依存性 (1962) | Rotter 控制点 (1966)
+</div>
+`);
+
+// 14. 对话引擎
+add('对话引擎 v5.0',`
+<h2>对话引擎 v5.0：7维连续语言特征</h2>
+<div class="sub">从6种离散语气 → 8参数全驱动 → 语境感知 + 言行一致性</div>
+<table>
+<tr><th>语言维度</th><th>来源参数</th><th>范围</th><th>效果示例</th></tr>
+<tr><td>warmth</td><td>alpha</td><td>[0,1]</td><td>"我们一起" ↔ "我的方案"</td></tr>
+<tr><td>demanding</td><td>tau</td><td>[0,1]</td><td>"必须" ↔ "可以"</td></tr>
+<tr><td>money_focus</td><td>|σ|+sc</td><td>[0,1]</td><td>频繁提金额 ↔ 几乎不提</td></tr>
+<tr><td>past_ref</td><td>|ρ|+λ</td><td>[0,1]</td><td>"上次你..." ↔ 只谈当前</td></tr>
+<tr><td>emotionality</td><td>omega</td><td>[0,1]</td><td>"！" "太..." ↔ 平铺直叙</td></tr>
+<tr><td>variability</td><td>eps</td><td>[0,1]</td><td>措辞随机波动 ↔ 固定句式</td></tr>
+<tr><td>fairness_talk</td><td>sc</td><td>[0,1]</td><td>强调贡献比 ↔ 强调平分</td></tr>
+</table>
+<div style="margin-top:16px;font-size:14px;color:var(--gray)">语境感知: 首轮/长期/被拒后/贡献大/财富轮/私人宝箱 | 言行一致性约束: 模板必须匹配实际出价分类</div>
+`);
+
+// 15. 版本演进
+add('版本演进',`
+<h2>版本演进：v4.0 → v4.3</h2>
+<table>
+<tr><th>指标</th><th>v2.0</th><th>v4.0</th><th>v4.2</th><th>v4.3</th></tr>
+<tr><td>参数数</td><td>20</td><td>8</td><td>8</td><td>8</td></tr>
+<tr><td>alpha→offer r</td><td>+0.144</td><td>+0.949</td><td>+0.945</td><td style="color:var(--blue);font-weight:700">+0.860</td></tr>
+<tr><td>tau→accept r</td><td>−0.510</td><td>−0.914</td><td>−0.682</td><td style="color:var(--blue);font-weight:700">−0.823</td></tr>
+<tr><td>rho→sens r</td><td>—</td><td>ns</td><td>ns</td><td style="color:var(--blue);font-weight:700">+0.293***</td></tr>
+<tr><td>跨情境一致性</td><td>0.78</td><td>—</td><td>0.926</td><td style="color:var(--blue);font-weight:700">0.901</td></tr>
+<tr><td>k=2 Silhouette</td><td>—</td><td>—</td><td>0.367</td><td style="color:var(--blue);font-weight:700">0.420</td></tr>
+<tr><td>tau>0.5占比</td><td>1%</td><td>1%</td><td>1%</td><td style="color:var(--blue);font-weight:700">33%</td></tr>
+<tr><td>rho=0占比</td><td>20%</td><td>20%</td><td>20%</td><td style="color:var(--blue);font-weight:700">10%</td></tr>
+</table>
+<div class="grid2" style="margin-top:20px;font-size:14px;color:var(--gray)">
+<div>v4.1: 私人宝箱效应补回 | v4.2: ARW-PE增强(PE×3, 衰减减半, 系数增大)</div>
+<div>v4.3: E_adj自适应 + 分布优化 + 对话v5 + _disc修复 + 贡献符号修正</div>
+</div>
+`);
+
+// 16. AIC/BIC
+add('AIC/BIC 验证',`
+<h2>AIC/BIC 完整验证结果 (v4.3)</h2>
+<div class="sub">300分层Agent × 180对手 × 20轮 | 全部VIF < 1.1</div>
+<table>
+<tr><th>参数</th><th>mean_offer</th><th>offer_std</th><th>first_offer</th><th>sensitivity</th><th>accept_rate</th><th>保留</th></tr>
+<tr><td style="color:var(--blue)">alpha</td><td>+499 KEEP</td><td>+19 KEEP</td><td>+384 KEEP</td><td>+3 KEEP</td><td>+35 KEEP</td><td><b>5/5</b></td></tr>
+<tr><td style="color:var(--blue)">self_contrib</td><td>+5 KEEP</td><td>+71 KEEP</td><td>+287 KEEP</td><td>+105 KEEP</td><td>+50 KEEP</td><td><b>5/5</b></td></tr>
+<tr><td>sigma_s</td><td>+17 KEEP</td><td>+2 KEEP</td><td>+141 KEEP</td><td>+129 KEEP</td><td>—</td><td>4/5</td></tr>
+<tr><td>eps</td><td>—</td><td>+357 KEEP</td><td>+229 KEEP</td><td>+71 KEEP</td><td>+78 KEEP</td><td>4/5</td></tr>
+<tr><td>omega</td><td>+2 KEEP</td><td>+3 KEEP</td><td>+2 KEEP</td><td>—</td><td>—</td><td>3/5</td></tr>
+<tr><td>rho</td><td>—</td><td>—</td><td>—</td><td>—</td><td>+9 KEEP</td><td>1/5†</td></tr>
+<tr><td>tau</td><td>—</td><td>—</td><td>—</td><td>—</td><td>+392 KEEP</td><td>1/5†</td></tr>
+<tr><td>lam</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>0/5*</td></tr>
+</table>
+<div style="margin-top:12px;font-size:13px;color:var(--gray)">†单行为极强 | *动态验证显著(8倍R差异)</div>
+`);
+
+// 17. 相关矩阵
+add('参数-行为相关矩阵',`
+<h2>参数 → 行为 单变量相关 (v4.3)</h2>
+<table>
+<tr><th>参数</th><th>mean_offer</th><th>offer_std</th><th>first_offer</th><th>sensitivity</th><th>accept_rate</th></tr>
+<tr><td>alpha</td><td style="color:var(--blue);font-weight:700">+0.860***</td><td>−0.019</td><td style="color:var(--blue);font-weight:700">+0.757***</td><td>+0.002</td><td>−0.081</td></tr>
+<tr><td>tau</td><td>+0.148</td><td>+0.111</td><td>+0.142</td><td>+0.011</td><td style="color:var(--red);font-weight:700">−0.823***</td></tr>
+<tr><td>sigma_s</td><td>+0.042</td><td>−0.053</td><td style="color:var(--red);font-weight:700">−0.347**</td><td>−0.250*</td><td>+0.078</td></tr>
+<tr><td>rho</td><td>+0.105</td><td>+0.138</td><td>−0.027</td><td style="color:var(--blue);font-weight:700">+0.293***</td><td>+0.212*</td></tr>
+<tr><td>lam</td><td>−0.025</td><td>+0.068</td><td>−0.086</td><td style="color:var(--red);font-weight:700">−0.186*</td><td>+0.034</td></tr>
+<tr><td>eps</td><td>−0.156*</td><td style="color:var(--blue);font-weight:700">+0.781***</td><td style="color:var(--red);font-weight:700">−0.411**</td><td>+0.011</td><td>−0.031</td></tr>
+<tr><td>self_contrib</td><td>−0.118</td><td>+0.257*</td><td style="color:var(--blue);font-weight:700">+0.335**</td><td style="color:var(--blue);font-weight:700">+0.386**</td><td>−0.280*</td></tr>
+<tr><td>omega</td><td>+0.071</td><td>+0.064</td><td>−0.008</td><td>−0.011</td><td>−0.120</td></tr>
+</table>
+<div style="margin-top:12px;font-size:13px;color:var(--gray)">*** p<0.001 | ** p<0.01 | * p<0.05 | 200分层Agent × 180对手 × 20轮</div>
+`);
+
+// 18. 性格检测
+add('性格检测',`
+<h2>Agent 性格检测 (v4.3)</h2>
+<div class="sub">200 Agent × 100多样化情境 | 分半信度 + 可区分性 + 参数可预测性</div>
+<div class="grid2">
+<div><table>
+<tr><th>测试</th><th>结果</th></tr>
+<tr><td>跨情境一致性 (split-half r)</td><td style="color:var(--blue);font-weight:700">0.901</td></tr>
+<tr><td>% Agent r>0.7</td><td>91%</td></tr>
+<tr><td>% Agent r>0.5</td><td>96%</td></tr>
+<tr><td>可区分性 (行为→参数距离比)</td><td style="color:var(--blue);font-weight:700">0.76x</td></tr>
+<tr><td>多元 R² (参数→13维行为)</td><td style="color:var(--blue);font-weight:700">0.591</td></tr>
+</table></div>
+<div><table>
+<tr><th>行为维度 R²</th><th>值</th></tr>
+<tr><td>avg_offer</td><td style="color:var(--blue);font-weight:700">0.778</td></tr>
+<tr><td>accept_rate</td><td style="color:var(--blue);font-weight:700">0.669</td></tr>
+<tr><td>fairness_deviation</td><td>0.778</td></tr>
+<tr><td>highT_offer</td><td>0.676</td></tr>
+<tr><td>lowT_offer</td><td>0.722</td></tr>
+</table></div>
+</div>
+`);
+
+// 19. 实验设计
+add('实验设计',`
+<h2>实验设计</h2>
+<div class="grid3">
+<div class="card"><h3>分层Agent分配</h3><ul class="bullet"><li>4个alpha四分位层</li><li>不重复抽样 → 前4搭档必覆盖全谱</li><li>心理学依据：alpha是行为变异最强维度</li></ul></div>
+<div class="card"><h3>搭档数设计</h3><ul class="bullet"><li>不强制搭档数量</li><li>33%苛刻Agent + 拒绝=终止 → 自然~4搭档</li><li>随机终止第6轮起(5%/轮,上限40%)</li></ul></div>
+<div class="card"><h3>技术架构</h3><ul class="bullet"><li>Flask + SQLite · 16条路由</li><li>2,000 Agent池(生产)/10,000(分析)</li><li>v5.0对话引擎 · 7维语言特征</li><li>分层分配 + 双方收益对比</li></ul></div>
+</div>
+`);
+
+// 21. 致谢
+add('谢谢',`
+<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;height:100%">
+<h1 style="font-size:120px;margin-bottom:30px">谢谢</h1>
+<div class="sub" style="font-size:24px;max-width:800px">合作探宝 · v4.3<br>基于8参数ARW-PE学习引擎的异质性Agent合作博弈研究平台</div>
+<div style="margin-top:60px;font-size:16px;color:var(--gray)">完整项目手册: docs/合作探宝——完整项目手册.md</div>
+<div style="margin-top:12px;font-size:16px;color:var(--gray)">服务器: http://localhost:8092</div>
+</div>
+`,'#f5f5f0');
+
+// ====== RENDER LOGIC ======
+let idx=0;
+const sel=document.getElementById('sel');
+document.getElementById('total').textContent=S.length;
+S.forEach((s,i)=>{const o=document.createElement('option');o.value=i;o.textContent=`${i+1}. ${s.title}`;sel.appendChild(o)});
+
+function render(){
+  const html=S.map((s,i)=>`<div class="slide${i===idx?'':' hidden'}"${s.bg?' style="background:'+s.bg+'"':''}>${s.html}<div class="pn">${String(i+1).padStart(2,'0')} / ${S.length}</div></div>`).join('');
+  document.getElementById('stage').innerHTML=html;
+  sel.value=idx;
+  // Scale
+  const stage=document.getElementById('stage');
+  const scale=Math.min((window.innerWidth-60)/1920,(window.innerHeight-140)/1080);
+  stage.style.transform=`scale(${scale})`;
+}
+function prev(){if(idx>0){idx--;render()}}
+function next(){if(idx<S.length-1){idx++;render()}}
+function go(i){idx=Math.max(0,Math.min(S.length-1,i));render()}
+document.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft')prev();if(e.key==='ArrowRight')next();
+  if(e.key==='Home')go(0);if(e.key==='End')go(S.length-1);
+});
+window.addEventListener('resize',render);
+sel.addEventListener('change',()=>go(parseInt(sel.value)));
+render();
+</script>
+</body>
+</html>

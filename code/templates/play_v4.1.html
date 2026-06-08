@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>合作探宝</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Segoe UI','Noto Sans SC',sans-serif;font-size:14px;color:#2a2a2a;background:#f5f5f0;display:flex;align-items:center;justify-content:center;min-height:100vh}
+#app{width:100%;max-width:600px;padding:20px}
+.card{background:#fff;border:1px solid #d8d8d0;border-radius:14px;padding:20px;margin-bottom:12px}
+.big{font-size:22px;font-weight:700;text-align:center;margin:8px 0}
+.role-badge{display:inline-block;padding:6px 16px;border-radius:8px;font-size:14px;font-weight:600;margin:6px 0}
+.role-give{background:#e0f0e8;color:#2a9d6e}.role-recv{background:#f0e0e0;color:#d4444a}
+.btn{display:block;width:100%;padding:12px;border:none;border-radius:8px;font-size:16px;font-weight:600;cursor:pointer;margin-top:8px;transition:transform .1s}
+.btn:active{transform:scale(.96)}.btn-primary{background:#3b6fd4;color:#fff}
+.btn-accept{background:#2a9d6e;color:#fff}.btn-reject{background:#d4444a;color:#fff}
+.btn-row{display:flex;gap:8px}.btn-row .btn{flex:1}
+.chest-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.chest{background:#d4a855;border:3px solid #8b6914;border-radius:10px;padding:20px 8px;text-align:center;cursor:pointer;transition:all .2s;font-size:40px;color:#5c3d00;font-weight:900;box-shadow:2px 2px 6px rgba(0,0,0,.15)}
+.chest:hover{border-color:#3b6fd4;background:#e8d5a0;transform:scale(1.05)}
+.chest.picked{border-color:#2a9d6e;background:#c8e8c0;color:#1a5c1a}
+.chest.revealed{border-color:#aaa;background:#eee;cursor:default}
+/* 开箱动画 */
+@keyframes chestOpen{0%{transform:scale(1)}30%{transform:scale(1.15) rotate(-3deg)}60%{transform:scale(1.08) rotate(2deg)}100%{transform:scale(1);filter:brightness(1.3)}}
+@keyframes valuePop{0%{opacity:0;transform:translateY(20px) scale(.5)}60%{opacity:1;transform:translateY(-5px) scale(1.1)}100%{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes sparkle{0%,100%{opacity:0}50%{opacity:1}}
+.chest-opening{animation:chestOpen .8s ease-out forwards}
+.chest-value-reveal{animation:valuePop .6s .4s ease-out both;font-size:28px;font-weight:900}
+.sparkle{animation:sparkle .3s ease-in-out;color:#e8a840;font-size:14px}
+.reveal-card{text-align:center;padding:24px;background:linear-gradient(135deg,#fff8e0,#fff3cd);border:2px solid #e8a840;border-radius:14px;margin:12px 0}
+.reveal-card .gain{color:#2a9d6e;font-size:32px;font-weight:900}
+.reveal-card .loss{color:#d4444a;font-size:32px;font-weight:900}
+.dialogue-box{background:linear-gradient(135deg,#f0f4ff,#e8f0ff);border:2px solid #3b6fd4;border-radius:12px;padding:14px 18px;margin:12px 0;font-size:15px;color:#2a3a5a;font-style:italic;box-shadow:0 2px 8px rgba(59,111,212,.12);position:relative}
+.dialogue-box::before{content:'\201C';position:absolute;top:-12px;left:16px;font-size:32px;color:#3b6fd4;font-weight:700;line-height:1}
+.dialogue-box .speaker{font-size:11px;color:#6a7a9a;font-style:normal;margin-bottom:4px;display:block}
+.result-box{text-align:center;padding:12px;background:#f8f9fa;border-radius:8px;margin:8px 0}
+.result-box .amount{font-size:26px;font-weight:700}
+.result-box .amount.pos{color:#2a9d6e}.result-box .amount.neg{color:#d4444a}
+.chest-info{display:flex;gap:12px;justify-content:center;margin:12px 0;font-size:14px}
+.chest-info .tag{padding:6px 14px;border-radius:6px;font-weight:600}
+.tag-public{background:#e8f0fa;color:#3b6fd4}.tag-private{background:#f0e8d8;color:#8b6914}
+input[type=range]{width:100%;height:8px;margin:8px 0;accent-color:#3b6fd4}
+.new-partner{background:#e0f0ff;border:2px solid #3b6fd4;border-radius:10px;padding:16px;margin:12px 0;text-align:center;animation:fadeIn .5s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(-10px)}to{opacity:1;transform:translateY(0)}}
+.greeting{font-style:italic;font-size:15px;color:#3b6fd4;margin-top:8px}
+/* 双方收益对比面板 */
+.compare-panel{display:flex;align-items:stretch;gap:8px;margin:16px 0}
+.compare-side{flex:1;background:#f8f9fa;border:2px solid #e0e0d8;border-radius:12px;padding:14px 10px;text-align:center;position:relative;transition:all .3s}
+.compare-side.winner{background:linear-gradient(135deg,#fffde0,#fff9c4);border-color:#e8a840;box-shadow:0 2px 12px rgba(232,168,64,.2)}
+.compare-label{font-weight:700;font-size:15px;margin-bottom:8px;color:#2a2a2a}
+.compare-breakdown{font-size:13px}
+.breakdown-row{display:flex;justify-content:space-between;padding:3px 0;color:#6a6a60;font-size:12px}
+.breakdown-row span:last-child{font-weight:600}
+.breakdown-total{font-size:22px;font-weight:900;margin-top:6px;padding-top:6px;border-top:2px dashed #d8d8d0}
+.pos{color:#2a9d6e}.neg{color:#d4444a}
+.compare-vs{display:flex;align-items:center;font-weight:900;font-size:14px;color:#aaa;flex-shrink:0}
+.winner-badge{font-size:11px;color:#e8a840;font-weight:700;margin-top:6px;animation:fadeIn .6s}
+.partner-end{background:#fff0e0;border:2px solid #e8a840;border-radius:8px;padding:12px;margin:12px 0;text-align:center;animation:fadeIn .4s}
+.partner-end strong{color:#c07a20;font-size:15px}
+.partner-end p{font-size:13px;color:#8a6a20;margin-top:4px}
+.dialogue-line{padding:3px 0;font-size:14px}
+.dialogue-line+.dialogue-line{margin-top:2px;padding-top:5px;border-top:1px dotted #c0c8e0}
+#private-chests .chest,
+#public-chests .chest {
+  transition: all 0.3s ease;
+}
+
+.chest.disabled {
+  pointer-events: none;
+  opacity: 0.5;
+}
+
+@keyframes pulse-gold {
+  0%, 100% { border-color: #e8a840; box-shadow: 0 0 0 0 rgba(232,168,64,0.4); }
+  50% { border-color: #ffcc00; box-shadow: 0 0 0 8px rgba(232,168,64,0); }
+}
+
+.chest.agent-selected {
+  animation: pulse-gold 0.8s ease-out;
+  border-color: #e8a840;
+  background: linear-gradient(135deg, #ffe8c0, #ffd8a0);
+}
+
+@media (max-width: 600px) {
+  .chest-grid {
+    gap: 6px;
+  }
+  
+  .chest {
+    padding: 12px 4px;
+    font-size: 24px;
+  }
+}
+
+#temp-message {
+  z-index: 1001;
+}
+/* 红蓝配色样式 - 添加到现有CSS末尾 */
+.role-red {
+  background: #ff4444;
+  color: #fff;
+}
+
+.role-blue {
+  background: #4444ff;
+  color: #fff;
+}
+
+.red-text {
+  color: #ff4444;
+  font-weight: bold;
+}
+
+.blue-text {
+  color: #4444ff;
+  font-weight: bold;
+}
+
+/* 红方宝箱样式 */
+.chest.red-selected {
+  border-color: #ff4444;
+  background: linear-gradient(135deg, #ffcccc, #ff9999);
+  box-shadow: 0 0 15px rgba(255,68,68,0.3);
+}
+
+/* 蓝方宝箱样式 */
+.chest.blue-selected {
+  border-color: #4444ff;
+  background: linear-gradient(135deg, #ccccff, #9999ff);
+  box-shadow: 0 0 15px rgba(68,68,255,0.3);
+}
+
+/* 红蓝面板样式 */
+.red-panel {
+  background: linear-gradient(135deg, #fff0f0, #ffe0e0);
+  border: 2px solid #ff4444;
+}
+
+.blue-panel {
+  background: linear-gradient(135deg, #f0f0ff, #e0e0ff);
+  border: 2px solid #4444ff;
+}
+
+/* 红蓝角色徽章 */
+.badge-red {
+  background: #ff4444;
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  display: inline-block;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.badge-blue {
+  background: #4444ff;
+  color: white;
+  padding: 4px 12px;
+  border-radius: 20px;
+  display: inline-block;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+#public-result-container,
+#private-result-container {
+  animation: fadeIn 0.5s ease-out;
+}
+
+/* 饼状图悬停效果 */
+.pie-segment,
+.pie-segment-overlay {
+  transition: transform 0.3s ease;
+}
+
+.pie-segment:hover,
+.pie-segment-overlay:hover {
+  transform: scale(1.05);
+}
+.card {
+  min-height: 650px;  /* 设置足够大的最小高度 */
+  transition: height 0.2s ease;
+}
+</style></head><body><div id="app"></div>
+<script>
+let token='', gs={};
+
+async function api(path,body){
+  const h={'Content-Type':'application/json','X-Session-Id':token};
+  try {
+    const r=await fetch(path,{method:'POST',headers:h,body:body?JSON.stringify(body):undefined});
+    if (!r.ok) {
+      const err = await r.json().catch(()=>({error:'network_error'}));
+      throw new Error(err.error || err.msg || `HTTP ${r.status}`);
+    }
+    return r.json();
+  } catch(e) {
+    console.error('API error:', path, e.message);
+    document.getElementById('app').innerHTML =
+      `<div class="card" style="text-align:center"><h2>连接错误</h2>
+       <p>${e.message}</p><button class="btn btn-primary" onclick="location.reload()">刷新重试</button></div>`;
+    throw e;
+  }
+}
+
+async function init(){
+  const d=await api('/api/init_session'); token=d.session_token; newRound();
+}
+async function newRound(){
+  const d=await api('/api/new_round'); gs=d;
+  if(d.phase==='end'){ showEnd(d); return; }
+  showPickPublic(d);
+}
+function showEnd(d){
+  document.getElementById('app').innerHTML=`
+    <div class="card" style="text-align:center">
+      <h2>实验结束</h2>
+      <div style="display:flex;justify-content:center;gap:40px;margin:16px 0">
+        <div><span style="color:#ff4444">🔴 红方累计</span><div class="big" style="color:#ff4444">${(d.red_cumulative||0)>=0?'+':''}${(d.red_cumulative||0).toFixed(0)} 元</div></div>
+        <div><span style="color:#4444ff">🔵 蓝方累计</span><div class="big" style="color:#4444ff">${(d.blue_cumulative||0)>=0?'+':''}${(d.blue_cumulative||0).toFixed(0)} 元</div></div>
+      </div>
+      <p style="color:#6a6a60">累计收益</p>
+      <form action="/survey"><button class="btn btn-primary" type="submit">填写问卷</button></form>
+    </div>`;}
+
+// ============ STEP 2: random select ============
+// 新增：显示公共宝箱结果
+function showPublicChestResult(gRed, gBlue, d) {
+  const publicChestsContainer = document.getElementById('public-chests');
+  const publicSection = publicChestsContainer ? publicChestsContainer.parentNode : null;
+  
+  if (publicSection) {
+    const pieChartHTML = generatePieChart(gRed, gBlue, 'public');
+    
+    publicSection.innerHTML = `
+      <div style="font-weight: 700; margin-bottom: 12px; text-align: center; color: #3b6fd4">
+        📊 公共宝箱贡献分析
+      </div>
+      ${pieChartHTML}
+      <div id="auto-continue-timer" style="text-align: center; margin-top: 16px; font-size: 13px; color: #ff6600; background: #fff8e0; padding: 8px; border-radius: 8px">
+        ⏳ 正在进入私人宝箱选择 <span id="timer-count">2</span> 秒...
+      </div>
+    `;
+    
+    const statusDiv = document.getElementById('public-selection-status');
+    if (statusDiv) {
+      statusDiv.innerHTML = `✅ 选择完成 | 🔴 红方: ${gRed >= 0 ? '+' : ''}${gRed} | 🔵 蓝方: ${gBlue >= 0 ? '+' : ''}${gBlue}`;
+    }
+    
+    let countdown = 2;
+    const timerInterval = setInterval(() => {
+      countdown--;
+      const timerSpan = document.getElementById('timer-count');
+      if (timerSpan) timerSpan.textContent = countdown;
+      
+      if (countdown <= 0) {
+        clearInterval(timerInterval);
+        startPrivateChestSelection();
+      }
+    }, 1000);
+  }
+}
+// ============ 公共宝箱选择（带动画，Proposer先选） ============
+function showPickPublic(d){
+  let h = '';
+  
+  // // 蓝方问候语
+  // if(d.greeting){
+  //   h += `<div class="new-partner">
+  //     <span class="badge-blue">🔵 蓝方</span>
+  //     <strong> #${d.blue_id}</strong>
+  //     <div class="greeting">"${d.greeting}"</div>
+  //   </div>`;
+  // }
+  
+  // 保存当前角色信息
+  window.redIsProposer = d.red_is_proposer;
+  window.currentRound = d.round;
+  window.currentPartnerRound = d.partner_round;
+  
+  // 合并界面（公共宝箱 + 私人宝箱）
+  h += `<div class="card">
+    <div style="text-align:center">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
+        <span class="badge-red">🔴 红方</span>
+        <span style="font-size:12px;color:#6a6a60">第 ${d.round} 轮 | 合作第 ${d.partner_round} 轮</span>
+        <span class="badge-blue">🔵 蓝方</span>
+      </div>
+      
+      <!-- 上半区：私人宝箱（左右分屏） -->
+      <div style="display:flex; gap:12px; margin:20px 0; padding:12px; background:#f8f9fa; border-radius:12px">
+        <div style="flex:1; text-align:center" id="red-private-area">
+          <div style="font-weight:700; margin-bottom:8px; color:#ff4444">🔴 红方私人宝箱</div>
+          <div class="chest-grid" id="private-red-chests" style="grid-template-columns:repeat(3,1fr); margin:0 auto">
+            <div class="chest private-chest" data-owner="red" data-idx="0">?</div>
+            <div class="chest private-chest" data-owner="red" data-idx="1">?</div>
+            <div class="chest private-chest" data-owner="red" data-idx="2">?</div>
+          </div>
+          <div id="red-private-status" style="font-size:11px; margin-top:6px; color:#ff4444"></div>
+        </div>
+        
+        <div style="flex:1; text-align:center" id="blue-private-area">
+          <div style="font-weight:700; margin-bottom:8px; color:#4444ff">🔵 蓝方私人宝箱</div>
+          <div class="chest-grid" id="blue-private-chests" style="grid-template-columns:repeat(3,1fr); margin:0 auto">
+            <div class="chest private-chest" data-owner="blue" data-idx="0">?</div>
+            <div class="chest private-chest" data-owner="blue" data-idx="1">?</div>
+            <div class="chest private-chest" data-owner="blue" data-idx="2">?</div>
+          </div>
+          <div id="blue-private-status" style="font-size:11px; margin-top:6px; color:#4444ff"></div>
+        </div>
+      </div>
+      
+      <!-- 下半区：公共宝箱 -->
+      <div style="margin:16px 0; padding:12px; background:#f0f0f0; border-radius:12px">
+        <div style="font-weight:700; margin-bottom:8px">
+          🎁 公共宝箱 
+          <span id="public-turn-indicator" style="font-size:12px; color:#ff6600">
+            (${d.red_is_proposer ? '🔴 红方先选' : '🔵 蓝方先选'})
+          </span>
+        </div>
+        <div class="chest-grid" id="public-chests" style="grid-template-columns:repeat(3,1fr)">
+  `;
+  
+  for(let i = 0; i < d.n_public; i++) {
+    h += `<div class="chest public-chest" data-idx="${i}" data-selected="false">?</div>`;
+  }
+  
+  h += `</div>
+        <div id="public-selection-status" style="font-size:13px; color:#ff6600; margin-top:12px; text-align:center"></div>
+      </div>
+    </div>
+  </div>`;
+  
+  document.getElementById('app').innerHTML = h;
+  
+  // 开始公共宝箱选择
+  setTimeout(() => {
+    startPublicChestSelection();
+  }, 500);
+}
+async function startPublicChestSelection() {
+  const statusDiv = document.getElementById('public-selection-status');
+  const isRedFirst = window.redIsProposer;
+  
+  // 禁用所有公共宝箱点击（自动选择，不需要点击）
+  document.querySelectorAll('.public-chest').forEach(chest => {
+    chest.style.cursor = 'default';
+  });
+  
+  if (isRedFirst) {
+    // 红方先选
+    statusDiv.innerHTML = '🔴 红方正在选择公共宝箱...';
+    await selectPublicChestWithAnimation('red', isRedFirst);
+    
+    // 红方选完后，蓝方选
+    statusDiv.innerHTML = '🔴 红方已选择 | 🔵 蓝方正在选择...';
+    await selectPublicChestWithAnimation('blue', isRedFirst);
+  } else {
+    // 蓝方先选
+    statusDiv.innerHTML = '🔵 蓝方正在选择公共宝箱...';
+    await selectPublicChestWithAnimation('blue', isRedFirst);
+    
+    // 蓝方选完后，红方选
+    statusDiv.innerHTML = '🔵 蓝方已选择 | 🔴 红方正在选择...';
+    await selectPublicChestWithAnimation('red', isRedFirst);
+  }
+  
+  statusDiv.innerHTML = '✨ 正在揭晓公共宝箱价值...';
+  
+  // 调用API获取公共宝箱值
+  // 注意：这里需要获取双方实际选择的索引
+  const redChoice = window.redPublicChoice;
+  const blueChoice = window.bluePublicChoice;
+  
+  const d = await api('/api/pick_public_chest', {
+    chest_idx: redChoice,
+    blue_chest_idx: blueChoice
+  });
+  gs = {...gs, ...d};
+  
+  // 显示公共宝箱结果
+  setTimeout(() => {
+    showPublicChestResult(d.g_red, d.g_blue, d);
+  }, 1000);
+}
+
+// ============ 单个公共宝箱选择动画 ============
+async function selectPublicChestWithAnimation(player, isRedFirst) {
+  return new Promise(async (resolve) => {
+    const availableChests = Array.from(document.querySelectorAll('.public-chest'))
+      .filter(chest => chest.getAttribute('data-selected') === 'false');
+    
+    if (availableChests.length === 0) {
+      resolve();
+      return;
+    }
+    
+    // 随机选择一个未选的宝箱
+    const randomIndex = Math.floor(Math.random() * availableChests.length);
+    const selectedChest = availableChests[randomIndex];
+    const chestIdx = parseInt(selectedChest.getAttribute('data-idx'));
+    
+    // 记录选择
+    if (player === 'red') {
+      window.redPublicChoice = chestIdx;
+    } else {
+      window.bluePublicChoice = chestIdx;
+    }
+    
+    // 添加选择动画
+    selectedChest.setAttribute('data-selected', 'true');
+    selectedChest.classList.add('chest-opening');
+    
+    if (player === 'red') {
+      selectedChest.classList.add('red-selected');
+      selectedChest.style.borderColor = '#ff4444';
+      selectedChest.style.backgroundColor = '#ffcccc';
+    } else {
+      selectedChest.classList.add('blue-selected');
+      selectedChest.style.borderColor = '#4444ff';
+      selectedChest.style.backgroundColor = '#ccccff';
+    }
+    
+    // 在宝箱上显示选择标记
+    selectedChest.innerHTML = player === 'red' ? '🔴' : '🔵';
+    
+    // 动画延时
+    setTimeout(() => {
+      resolve();
+    }, 800);
+  });
+}
+
+
+// ============ 显示公共宝箱结果（饼状图替换公共宝箱区域） ============
+function showPublicChestResult(gRed, gBlue, d) {
+  // 找到公共宝箱的容器
+  const publicChestsContainer = document.getElementById('public-chests');
+  const publicSection = publicChestsContainer ? publicChestsContainer.parentNode : null;
+  
+  if (publicSection) {
+    // 生成饼状图HTML
+    const pieChartHTML = generatePieChart(gRed, gBlue, 'public');
+    
+    // 替换公共宝箱区域为饼状图（不加按钮，自动继续）
+    publicSection.innerHTML = `
+      <div style="font-weight: 700; margin-bottom: 12px; text-align: center; color: #3b6fd4">
+        📊 公共宝箱贡献分析
+      </div>
+      ${pieChartHTML}
+      <div id="auto-continue-timer" style="text-align: center; margin-top: 16px; font-size: 13px; color: #ff6600">
+        ⏳ 正在进入私人宝箱选择 <span id="timer-count">2</span> 秒...
+      </div>
+    `;
+    
+    // 更新选择状态显示
+    const statusDiv = document.getElementById('public-selection-status');
+    if (statusDiv) {
+      statusDiv.innerHTML = `✅ 选择完成 | 🔴 红方: ${gRed >= 0 ? '+' : ''}${gRed} | 🔵 蓝方: ${gBlue >= 0 ? '+' : ''}${gBlue}`;
+      statusDiv.style.marginTop = '8px';
+    }
+    
+    // 自动倒计时进入私人宝箱选择
+    let countdown = 2;
+    const timerInterval = setInterval(() => {
+      countdown--;
+      const timerSpan = document.getElementById('timer-count');
+      if (timerSpan) timerSpan.textContent = countdown;
+      
+      if (countdown <= 0) {
+        clearInterval(timerInterval);
+        // 直接开始私人宝箱选择，不需要点击按钮
+        startPrivateChestSelection();
+      }
+    }, 1000);
+  }
+}
+// ============ 生成饼状图（核心逻辑） ============
+function generatePieChart(valueRed, valueBlue, type) {
+  const redPositive = valueRed >= 0;
+  const bluePositive = valueBlue >= 0;
+  const sum = valueRed + valueBlue;
+  const sumPositive = sum > 0;
+  
+  let bottomLayer = '';
+  let topLayer = '';
+  let legendHTML = '';
+  
+  // 计算绝对值
+  const absRed = Math.abs(valueRed);
+  const absBlue = Math.abs(valueBlue);
+  
+  // 情况1：两者都为正
+  if (redPositive && bluePositive) {
+    const total = absRed + absBlue;
+    const redPercent = (absRed / total) * 100;
+    const bluePercent = (absBlue / total) * 100;
+    
+    bottomLayer = `
+      <div class="pie-segment" style="
+        background: conic-gradient(
+          from 0deg,
+          #ff4444 0deg ${redPercent * 3.6}deg,
+          #4444ff ${redPercent * 3.6}deg ${(redPercent + bluePercent) * 3.6}deg
+        );
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+      "></div>
+    `;
+    topLayer = '';
+    legendHTML = `
+      <div style="display: flex; gap: 16px; justify-content: center; margin-top: 12px; font-size: 12px">
+        <div><span style="display: inline-block; width: 12px; height: 12px; background: #ff4444; border-radius: 50%;"></span> 红方: ${valueRed} 元 (${redPercent.toFixed(1)}%)</div>
+        <div><span style="display: inline-block; width: 12px; height: 12px; background: #4444ff; border-radius: 50%;"></span> 蓝方: ${valueBlue} 元 (${bluePercent.toFixed(1)}%)</div>
+      </div>
+    `;
+  }
+  // 情况2：两者都为负
+  else if (!redPositive && !bluePositive) {
+    const total = absRed + absBlue;
+    const redPercent = (absRed / total) * 100;
+    const bluePercent = (absBlue / total) * 100;
+    
+    bottomLayer = `
+      <div class="pie-segment" style="
+        background: conic-gradient(
+          from 0deg,
+          #ff4444 0deg ${redPercent * 3.6}deg,
+          #4444ff ${redPercent * 3.6}deg ${(redPercent + bluePercent) * 3.6}deg
+        );
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        opacity: 0.7;
+      "></div>
+    `;
+    topLayer = `
+      <div class="pie-segment-overlay" style="
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        background: #888888;
+        opacity: 0.4;
+      "></div>
+    `;
+    legendHTML = `
+      <div style="display: flex; gap: 16px; justify-content: center; margin-top: 12px; font-size: 12px">
+        <div><span style="display: inline-block; width: 12px; height: 12px; background: #ff4444; border-radius: 50%;"></span> 红方亏损: ${absRed} 元 (${redPercent.toFixed(1)}%)</div>
+        <div><span style="display: inline-block; width: 12px; height: 12px; background: #4444ff; border-radius: 50%;"></span> 蓝方亏损: ${absBlue} 元 (${bluePercent.toFixed(1)}%)</div>
+      </div>
+      <div style="text-align: center; color: #888; font-size: 11px; margin-top: 6px">⚠️ 双方均为亏损</div>
+    `;
+  }
+  // 情况3：一正一负
+  else {
+    const positiveValue = redPositive ? valueRed : valueBlue;
+    const negativeValue = redPositive ? valueBlue : valueRed;
+    const positiveColor = redPositive ? '#ff4444' : '#4444ff';
+    const negativeColor = redPositive ? '#4444ff' : '#ff4444';
+    const positiveName = redPositive ? '红方' : '蓝方';
+    const negativeName = redPositive ? '蓝方' : '红方';
+    const absNegative = Math.abs(negativeValue);
+    
+    if (sumPositive) {
+      // 总和为正：底层为正方的颜色，上层为负方的灰色阴影
+      const negativeRatio = absNegative / positiveValue;
+      const grayAngle = negativeRatio * 360;
+      
+      bottomLayer = `
+        <div class="pie-segment" style="
+          background: ${positiveColor};
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+        "></div>
+      `;
+      topLayer = `
+        <div class="pie-segment-overlay" style="
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+          background: conic-gradient(
+            from 0deg,
+            #888888 0deg ${grayAngle}deg,
+            transparent ${grayAngle}deg 360deg
+          );
+          opacity: 0.5;
+        "></div>
+      `;
+      legendHTML = `
+        <div style="display: flex; gap: 16px; justify-content: center; margin-top: 12px; font-size: 12px">
+          <div><span style="display: inline-block; width: 12px; height: 12px; background: ${positiveColor}; border-radius: 50%;"></span> ${positiveName}: +${positiveValue} 元</div>
+          <div><span style="display: inline-block; width: 12px; height: 12px; background: #888888; border-radius: 50%;"></span> ${negativeName}: ${negativeValue} 元 (亏损阴影)</div>
+        </div>
+        <div style="text-align: center; color: #ff6600; font-size: 11px; margin-top: 6px">📊 净收益为正，亏损部分以灰色阴影表示</div>
+      `;
+    } else {
+      // 总和为负：底层全灰色，上层为正方的颜色半透明
+      const positiveRatio = positiveValue / absNegative;
+      const positiveAngle = positiveRatio * 360;
+      
+      bottomLayer = `
+        <div class="pie-segment" style="
+          background: #888888;
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+          opacity: 0.6;
+        "></div>
+      `;
+      topLayer = `
+        <div class="pie-segment-overlay" style="
+          position: absolute;
+          top: 0;
+          left: 0;
+          width: 100%;
+          height: 100%;
+          border-radius: 50%;
+          background: conic-gradient(
+            from 0deg,
+            ${positiveColor} 0deg ${positiveAngle}deg,
+            transparent ${positiveAngle}deg 360deg
+          );
+          opacity: 0.6;
+        "></div>
+      `;
+      legendHTML = `
+        <div style="display: flex; gap: 16px; justify-content: center; margin-top: 12px; font-size: 12px">
+          <div><span style="display: inline-block; width: 12px; height: 12px; background: ${positiveColor}; border-radius: 50%;"></span> ${positiveName}: +${positiveValue} 元 (部分挽回)</div>
+          <div><span style="display: inline-block; width: 12px; height: 12px; background: #888888; border-radius: 50%;"></span> ${negativeName}: ${negativeValue} 元</div>
+        </div>
+        <div style="text-align: center; color: #d4444a; font-size: 11px; margin-top: 6px">⚠️ 净收益为负，正收益部分以彩色表示</div>
+      `;
+    }
+  }
+  
+  // 构建紧凑的饼状图HTML
+  return `
+    <div style="display: flex; align-items: center; justify-content: center; gap: 20px; flex-wrap: wrap">
+      <!-- 左侧金额显示 -->
+      <div style="text-align: center; min-width: 80px">
+        <div style="font-size: 13px; color: #ff4444; font-weight: bold">🔴 红方</div>
+        <div style="font-size: 24px; font-weight: 900; color: ${valueRed >= 0 ? '#ff4444' : '#d4444a'}">
+          ${valueRed >= 0 ? '+' : ''}${valueRed}
+        </div>
+      </div>
+      
+      <!-- 饼状图容器 -->
+      <div style="position: relative; width: 140px; height: 140px;">
+        <div style="position: relative; width: 100%; height: 100%;">
+          ${bottomLayer}
+          ${topLayer}
+        </div>
+        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center">
+          <div style="font-size: 16px; font-weight: bold; color: #333">${sum >= 0 ? '+' : ''}${sum}</div>
+          <div style="font-size: 9px; color: #666">总值</div>
+        </div>
+      </div>
+      
+      <!-- 右侧金额显示 -->
+      <div style="text-align: center; min-width: 80px">
+        <div style="font-size: 13px; color: #4444ff; font-weight: bold">🔵 蓝方</div>
+        <div style="font-size: 24px; font-weight: 900; color: ${valueBlue >= 0 ? '#4444ff' : '#d4444a'}">
+          ${valueBlue >= 0 ? '+' : ''}${valueBlue}
+        </div>
+      </div>
+    </div>
+    ${legendHTML}
+  `;
+}
+
+// ============ 继续到私人宝箱选择 ============
+function continueToPrivateSelection() {
+  // 移除可能存在的总摘要（如果之前有的话）
+  const existingSummary = document.getElementById('total-summary');
+  if (existingSummary) existingSummary.remove();
+  
+  // 重置私人宝箱区域，显示选择界面
+  const redPrivateContainer = document.querySelector('#private-red-chests')?.parentNode;
+  const bluePrivateContainer = document.querySelector('#private-blue-chests')?.parentNode;
+  
+  if (redPrivateContainer) {
+    redPrivateContainer.innerHTML = `
+      <div style="font-weight:700; margin-bottom:8px; color:#ff4444">🔴 红方私人宝箱</div>
+      <div class="chest-grid" id="private-red-chests" style="grid-template-columns:repeat(3,1fr); margin:0 auto">
+        <div class="chest private-chest" data-owner="red" data-idx="0" style="cursor:pointer">?</div>
+        <div class="chest private-chest" data-owner="red" data-idx="1" style="cursor:pointer">?</div>
+        <div class="chest private-chest" data-owner="red" data-idx="2" style="cursor:pointer">?</div>
+      </div>
+      <div id="red-private-status" style="font-size:11px; margin-top:6px; color:#ff4444"></div>
+    `;
+  }
+  
+  if (bluePrivateContainer) {
+    bluePrivateContainer.innerHTML = `
+      <div style="font-weight:700; margin-bottom:8px; color:#4444ff">🔵 蓝方私人宝箱</div>
+      <div class="chest-grid" style="grid-template-columns:repeat(3,1fr); margin:0 auto">
+        <div class="chest private-chest" data-owner="blue" data-idx="0" style="cursor:pointer">?</div>
+        <div class="chest private-chest" data-owner="blue" data-idx="1" style="cursor:pointer">?</div>
+        <div class="chest private-chest" data-owner="blue" data-idx="2" style="cursor:pointer">?</div>
+      </div>
+      <div id="blue-private-status" style="font-size:11px; margin-top:6px; color:#4444ff"></div>
+    `;
+  }
+  
+  // 重置私人宝箱的选择标记
+  window.redPrivateChoice = null;
+  window.bluePrivateChoice = null;
+  
+  // 更新状态显示
+  const statusDiv = document.getElementById('public-selection-status');
+  if (statusDiv) {
+    statusDiv.innerHTML = '🎁 公共宝箱分析完成，准备选择私人宝箱...';
+  }
+  
+  // 开始私人宝箱选择（双方同时）
+  setTimeout(() => {
+    startPrivateChestSelection();
+  }, 500);
+}
+
+// ============ 私人宝箱选择（双方同时动画） ============
+async function startPrivateChestSelection() {
+  console.log('开始私人宝箱选择');
+  
+  // 移除自动继续的计时器显示
+  const timerContainer = document.getElementById('auto-continue-timer');
+  if (timerContainer) timerContainer.remove();
+  
+  const statusDiv = document.getElementById('public-selection-status');
+  if (statusDiv) {
+    statusDiv.innerHTML = '🔴 红方 和 🔵 蓝方 正在同时选择私人宝箱...';
+  }
+  
+  // 红方和蓝方同时选择
+  const redPromise = selectPrivateChestWithAnimation('red');
+  const bluePromise = selectPrivateChestWithAnimation('blue');
+  
+  // 等待双方都完成选择
+  await Promise.all([redPromise, bluePromise]);
+  
+  // 更新状态
+  if (statusDiv) {
+    statusDiv.innerHTML = '✨ 正在揭晓私人宝箱价值...';
+  }
+  
+  // 调用API获取私人宝箱值
+  const redChoice = window.redPrivateChoice;
+  const blueChoice = window.bluePrivateChoice;
+  
+  console.log('红方选择:', redChoice, '蓝方选择:', blueChoice);
+  
+  const d = await api('/api/pick_private_chest', {
+    chest_idx: redChoice,
+    blue_chest_idx: blueChoice
+  });
+  gs = {...gs, ...d};
+  
+  console.log('私人宝箱API返回:', d);
+  
+  // 显示结果
+  setTimeout(() => {
+    showPrivateChestResult(d.p_red, d.p_blue, d);
+  }, 500);
+}
+
+// ============ 单个私人宝箱选择动画 ============
+async function selectPrivateChestWithAnimation(player) {
+  return new Promise((resolve) => {
+    // 获取该玩家的私人宝箱元素
+    const chests = document.querySelectorAll(`.private-chest[data-owner="${player}"]`);
+    
+    if (chests.length === 0) {
+      resolve();
+      return;
+    }
+    
+    // 随机选择一个
+    const randomIndex = Math.floor(Math.random() * chests.length);
+    const selectedChest = chests[randomIndex];
+    const chestIdx = parseInt(selectedChest.getAttribute('data-idx'));
+    
+    // 记录选择
+    if (player === 'red') {
+      window.redPrivateChoice = chestIdx;
+    } else {
+      window.bluePrivateChoice = chestIdx;
+    }
+    
+    // 添加选择动画
+    selectedChest.classList.add('chest-opening');
+    
+    if (player === 'red') {
+      selectedChest.classList.add('red-selected');
+      selectedChest.style.borderColor = '#ff4444';
+      selectedChest.style.backgroundColor = '#ffcccc';
+      selectedChest.innerHTML = '🔴';
+      const statusDiv = document.getElementById('red-private-status');
+      if (statusDiv) statusDiv.innerHTML = '✓ 已选择';
+    } else {
+      selectedChest.classList.add('blue-selected');
+      selectedChest.style.borderColor = '#4444ff';
+      selectedChest.style.backgroundColor = '#ccccff';
+      selectedChest.innerHTML = '🔵';
+      const statusDiv = document.getElementById('blue-private-status');
+      if (statusDiv) statusDiv.innerHTML = '✓ 已选择';
+    }
+    
+    // 动画延时
+    setTimeout(() => {
+      resolve();
+    }, 600);
+  });
+}
+
+// ============ 显示私人宝箱结果（无饼状图，无弹窗版本） ============
+function showPrivateChestResult(pRed, pBlue, d) {
+  if (window.isPrivateResultShowing) return;
+  window.isPrivateResultShowing = true;
+  
+  console.log('显示私人宝箱结果:', {pRed, pBlue, d});
+  console.log('gs 对象:', gs);
+  
+  // 更新红方私人宝箱区域
+  const redArea = document.getElementById('red-private-area');
+  if (redArea) {
+    redArea.innerHTML = `
+      <div style="font-weight:700; margin-bottom:8px; color:#ff4444">🔴 红方私人宝箱</div>
+      <div style="font-size: 42px; font-weight: 900; color: ${pRed >= 0 ? '#ff4444' : '#d4444a'}; margin: 10px 0">
+        ${pRed >= 0 ? '+' : ''}${pRed}
+      </div>
+      <div style="font-size: 12px; color: #666">盲选获得</div>
+    `;
+  }
+  
+  // 更新蓝方私人宝箱区域
+  const blueArea = document.getElementById('blue-private-area');
+  if (blueArea) {
+    blueArea.innerHTML = `
+      <div style="font-weight:700; margin-bottom:8px; color:#4444ff">🔵 蓝方私人宝箱</div>
+      <div style="font-size: 42px; font-weight: 900; color: ${pBlue >= 0 ? '#4444ff' : '#d4444a'}; margin: 10px 0">
+        ${pBlue >= 0 ? '+' : ''}${pBlue}
+      </div>
+      <div style="font-size: 12px; color: #666">盲选获得</div>
+    `;
+  }
+  
+  // 添加总收益摘要
+  const oldSummary = document.getElementById('total-summary');
+  if (oldSummary) oldSummary.remove();
+  
+  const pieChartContainer = document.querySelector('#public-chests')?.parentNode;
+  
+  if (pieChartContainer) {
+    const totalSummary = document.createElement('div');
+    totalSummary.id = 'total-summary';
+    totalSummary.style.marginTop = '20px';
+    totalSummary.style.padding = '12px';
+    totalSummary.style.background = 'linear-gradient(135deg, #f0f8ff, #e8f0ff)';
+    totalSummary.style.borderRadius = '12px';
+    totalSummary.style.textAlign = 'center';
+    
+    // 使用新的变量名：d.g_red, d.g_blue, gs.red_cumulative, gs.blue_cumulative
+    const redTotal = (d.g_red || 0) + (pRed || 0);
+    const blueTotal = (d.g_blue || 0) + (pBlue || 0);
+    
+    totalSummary.innerHTML = `
+      <div style="font-weight: 700; margin-bottom: 8px">💰 本轮总收益</div>
+      <div style="display: flex; justify-content: center; gap: 40px">
+        <div>
+          <div style="font-size: 12px; color: #ff4444">🔴 红方合计</div>
+          <div style="font-size: 24px; font-weight: bold; color: ${redTotal >= 0 ? '#ff4444' : '#d4444a'}">
+            ${redTotal >= 0 ? '+' : ''}${redTotal.toFixed(0)}
+          </div>
+          <div style="font-size: 10px; color: #666">公共 ${d.g_red} + 私人 ${pRed}</div>
+        </div>
+        <div>
+          <div style="font-size: 12px; color: #4444ff">🔵 蓝方合计</div>
+          <div style="font-size: 24px; font-weight: bold; color: ${blueTotal >= 0 ? '#4444ff' : '#d4444a'}">
+            ${blueTotal >= 0 ? '+' : ''}${blueTotal.toFixed(0)}
+          </div>
+          <div style="font-size: 10px; color: #666">公共 ${d.g_blue} + 私人 ${pBlue}</div>
+        </div>
+      </div>
+      <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #ddd">
+        <div style="display: flex; justify-content: center; gap: 30px; font-size: 13px">
+          <div>🔴 红方累计: <strong style="color: ${(gs.red_cumulative || 0) >= 0 ? '#ff4444' : '#d4444a'}">${(gs.red_cumulative || 0) >= 0 ? '+' : ''}${(gs.red_cumulative || 0).toFixed(0)}</strong></div>
+          <div>🔵 蓝方累计: <strong style="color: ${(gs.blue_cumulative || 0) >= 0 ? '#4444ff' : '#d4444a'}">${(gs.blue_cumulative || 0) >= 0 ? '+' : ''}${(gs.blue_cumulative || 0).toFixed(0)}</strong></div>
+        </div>
+      </div>
+    `;
+    
+    pieChartContainer.parentNode.insertBefore(totalSummary, pieChartContainer.nextSibling);
+  }
+  
+  // 添加计时器
+  const appDiv = document.getElementById('app');
+  if (appDiv) {
+    const oldTimer = document.getElementById('negotiation-timer');
+    if (oldTimer) oldTimer.remove();
+    
+    const timerDiv = document.createElement('div');
+    timerDiv.id = 'negotiation-timer';
+    timerDiv.style.marginTop = '20px';
+    timerDiv.style.marginBottom = '20px';
+    timerDiv.style.padding = '12px';
+    timerDiv.style.fontSize = '16px';
+    timerDiv.style.fontWeight = 'bold';
+    timerDiv.style.color = '#ff6600';
+    timerDiv.style.backgroundColor = '#fff8e0';
+    timerDiv.style.borderRadius = '8px';
+    timerDiv.style.textAlign = 'center';
+    timerDiv.innerHTML = '⏳ 正在进入分配阶段 <span id="timer-count">3</span> 秒...';
+    
+    const card = document.querySelector('.card');
+    if (card) {
+      card.appendChild(timerDiv);
+    } else {
+      appDiv.appendChild(timerDiv);
+    }
+  }
+  
+  // 倒计时
+  let countdown = 3;
+  const timerInterval = setInterval(() => {
+    countdown--;
+    const timerSpan = document.getElementById('timer-count');
+    if (timerSpan) timerSpan.textContent = countdown;
+    
+    if (countdown <= 0) {
+      clearInterval(timerInterval);
+      window.isPrivateResultShowing = false;
+      console.log('倒计时结束，进入分配阶段');
+      console.log('调用 continueToNegotiation 时的 gs.phase:', gs.phase);
+      continueToNegotiation();
+    }
+  }, 1000);
+}
+
+// ============ 进入分配阶段（第三人称观战模式） ============
+async function continueToNegotiation() {
+  console.log('=== 进入分配阶段 ===');
+  
+  // 显示加载状态
+  const app = document.getElementById('app');
+  const card = document.querySelector('.card');
+  if (card) {
+    // 移除倒计时，显示加载
+    const timerDiv = document.getElementById('negotiation-timer');
+    if (timerDiv) timerDiv.remove();
+    
+    const loadingDiv = document.createElement('div');
+    loadingDiv.id = 'negotiation-loading';
+    loadingDiv.style.textAlign = 'center';
+    loadingDiv.style.margin = '20px';
+    loadingDiv.style.padding = '20px';
+    loadingDiv.style.background = '#f0f0f0';
+    loadingDiv.style.borderRadius = '12px';
+    loadingDiv.innerHTML = `
+      <div style="font-size: 16px; color: #3b6fd4">🎲 正在计算双方决策...</div>
+      <div style="margin-top: 10px;">请稍候</div>
+    `;
+    card.appendChild(loadingDiv);
+  }
+  
+  try {
+    // 调用 auto_respond API 获取双方的完整决策
+    const result = await api('/api/auto_respond', {});
+    console.log('auto_respond 返回:', result);
+    
+    // 更新全局状态
+    gs = {...gs, ...result};
+    
+    // 移除加载提示
+    const loadingDiv = document.getElementById('negotiation-loading');
+    if (loadingDiv) loadingDiv.remove();
+    
+    // 显示博弈过程（出价 + 让玩家猜测）
+    showNegotiationProcess(result);
+    
+  } catch (err) {
+    console.error('分配阶段出错:', err);
+    const loadingDiv = document.getElementById('negotiation-loading');
+    if (loadingDiv) {
+      loadingDiv.innerHTML = `<div style="color: red;">错误: ${err.message}</div>`;
+    }
+  }
+}
+
+
+function showNegotiationProcess(result) {
+  const isRedProposer = result.proposer_is_red;
+  const offer = result.offer_from_proposer;
+  const proposer = isRedProposer ? '红方' : '蓝方';
+  const responder = isRedProposer ? '蓝方' : '红方';
+  const proposerColor = isRedProposer ? '#ff4444' : '#4444ff';
+  const responderColor = isRedProposer ? '#4444ff' : '#ff4444';
+  
+  const T = gs.T_public;
+  
+  const app = document.getElementById('app');
+  app.innerHTML = `
+    <div class="card" style="text-align:center">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
+        <span class="badge-red">🔴 红方</span>
+        <span style="font-size:12px;color:#6a6a60">第 ${gs.round} 轮 — 分配阶段</span>
+        <span class="badge-blue">🔵 蓝方</span>
+      </div>
+      
+      <!-- 宝箱结果回顾 - 左右分屏布局 -->
+      <div style="display: flex; gap: 20px; margin: 16px 0; padding: 12px; background: #e8f0ff; border-radius: 12px">
+        <!-- 左侧：红方信息 -->
+        <div style="flex: 1; text-align: center; background: #fff0f0; border-radius: 12px; padding: 12px">
+          <div style="font-weight: 700; margin-bottom: 8px; color: #ff4444">🔴 红方</div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div>公共宝箱: <strong style="color: ${gs.g_red >= 0 ? '#ff4444' : '#d4444a'}">${gs.g_red >= 0 ? '+' : ''}${gs.g_red}</strong></div>
+            <div>私人宝箱: <strong style="color: ${gs.p_red >= 0 ? '#ff4444' : '#d4444a'}">${gs.p_red >= 0 ? '+' : ''}${gs.p_red}</strong></div>
+          </div>
+        </div>
+        
+        <!-- 中间：公共池总值 -->
+        <div style="flex: 0.5; text-align: center; background: #f5f5f0; border-radius: 12px; padding: 12px; display: flex; flex-direction: column; justify-content: center">
+          <div style="font-size: 12px; color: #666">公共池总值</div>
+          <div style="font-size: 28px; font-weight: bold; color: ${T >= 0 ? '#2a9d6e' : '#d4444a'}">${T >= 0 ? '+' : ''}${T}</div>
+        </div>
+        
+        <!-- 右侧：蓝方信息 -->
+        <div style="flex: 1; text-align: center; background: #f0f0ff; border-radius: 12px; padding: 12px">
+          <div style="font-weight: 700; margin-bottom: 8px; color: #4444ff">🔵 蓝方</div>
+          <div style="display: flex; flex-direction: column; gap: 8px">
+            <div>公共宝箱: <strong style="color: ${gs.g_blue >= 0 ? '#4444ff' : '#d4444a'}">${gs.g_blue >= 0 ? '+' : ''}${gs.g_blue}</strong></div>
+            <div>私人宝箱: <strong style="color: ${gs.p_blue >= 0 ? '#4444ff' : '#d4444a'}">${gs.p_blue >= 0 ? '+' : ''}${gs.p_blue}</strong></div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 出价展示 -->
+      <div style="margin: 20px 0; padding: 20px; background: linear-gradient(135deg, #f5f5f5, #ececec); border-radius: 16px">
+        <div style="font-size: 14px; color: #666; margin-bottom: 8px">📢 出价阶段</div>
+        <div style="font-size: 28px; font-weight: bold; color: ${proposerColor}">
+          ${proposer} 提出分配方案
+        </div>
+        <div style="display: flex; justify-content: center; gap: 40px; margin: 20px 0">
+          <div style="text-align: center">
+            <div style="font-size: 12px; color: ${proposerColor}">给 ${responder}</div>
+            <div style="font-size: 36px; font-weight: 900; color: ${proposerColor}">
+              ${offer >= 0 ? '+' : ''}${offer}
+            </div>
+          </div>
+          <div style="text-align: center">
+            <div style="font-size: 12px; color: ${proposerColor}">${proposer} 自留</div>
+            <div style="font-size: 36px; font-weight: 900; color: ${proposerColor}">
+              ${(T - offer) >= 0 ? '+' : ''}${(T - offer).toFixed(1)}
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 猜测界面 -->
+      <div id="guess-section" style="margin: 20px 0; padding: 16px; background: #fff8e0; border-radius: 12px">
+        <div style="font-weight: 700; margin-bottom: 12px">🤔 你觉得 ${responder} 会接受这个方案吗？</div>
+        <div style="display: flex; gap: 16px; justify-content: center">
+          <button class="btn btn-accept" onclick="makeGuess(true, ${result.accepted})" style="width: 120px">
+            ✅ 会接受
+          </button>
+          <button class="btn btn-reject" onclick="makeGuess(false, ${result.accepted})" style="width: 120px">
+            ❌ 会拒绝
+          </button>
+        </div>
+        <div id="guess-feedback" style="margin-top: 16px; font-size: 13px; color: #666"></div>
+      </div>
+      
+      <div id="response-result" style="display: none;"></div>
+    </div>
+  `;
+  
+  // 保存结果供后续使用
+  window.pendingResult = result;
+  window.proposerIsRed = isRedProposer;
+}
+
+// ============ 玩家猜测后显示回应结果 ============
+function makeGuess(userGuess, actualAccepted) {
+  // 禁用按钮，防止重复点击
+  const btns = document.querySelectorAll('#guess-section .btn');
+  btns.forEach(btn => btn.disabled = true);
+  
+  const isCorrect = (userGuess === actualAccepted);
+  const responder = window.proposerIsRed ? '蓝方' : '红方';
+  const actualText = actualAccepted ? '接受了' : '拒绝了';
+  const correctText = isCorrect ? '🎉 猜对了！' : '😅 猜错了...';
+  
+  // 显示猜测反馈
+  const feedbackDiv = document.getElementById('guess-feedback');
+  feedbackDiv.innerHTML = `
+    <div style="padding: 8px; border-radius: 8px; background: ${isCorrect ? '#d4edda' : '#f8d7da'}; color: ${isCorrect ? '#155724' : '#721c24'}">
+      <strong>${correctText}</strong><br>
+      ${responder} ${actualText} 这个方案。
+    </div>
+  `;
+  
+  // 延迟显示详细结果
+  setTimeout(() => {
+    showResponseResult(window.pendingResult);
+  }, 1500);
+}
+
+// ============ 显示回应结果和本轮总结 ============
+function showResponseResult(result) {
+  const accepted = result.accepted;
+  const isRedProposer = window.proposerIsRed;
+  const responder = isRedProposer ? '蓝方' : '红方';
+  const responderColor = isRedProposer ? '#4444ff' : '#ff4444';
+  
+  const payoffRed = result.payoff_red;
+  const payoffBlue = result.payoff_blue;
+  const redCumulative = result.red_cumulative;
+  const blueCumulative = result.blue_cumulative;
+  
+  const app = document.getElementById('app');
+  
+  app.innerHTML = `
+    <div class="card" style="text-align:center">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px">
+        <span class="badge-red">🔴 红方</span>
+        <span style="font-size:12px;color:#6a6a60">第 ${gs.round} 轮 — 结果</span>
+        <span class="badge-blue">🔵 蓝方</span>
+      </div>
+      
+      <!-- 回应结果 -->
+      <div style="margin: 20px 0; padding: 20px; background: ${accepted ? '#d4edda' : '#f8d7da'}; border-radius: 16px">
+        <div style="font-size: 28px; font-weight: bold; color: ${accepted ? '#2a9d6e' : '#d4444a'}">
+          ${responder} ${accepted ? '✓ 接受了' : '✗ 拒绝了'} 方案
+        </div>
+        ${result.dialogue ? `<div style="margin-top: 12px; font-style: italic; color: #666">"${result.dialogue}"</div>` : ''}
+      </div>
+      
+      <!-- 本轮收益 -->
+      <div style="display: flex; gap: 20px; margin: 20px 0">
+        <div style="flex: 1; background: #fff0f0; border-radius: 12px; padding: 16px">
+          <div style="font-size: 14px; color: #ff4444">🔴 红方本轮</div>
+          <div style="font-size: 32px; font-weight: bold; color: ${payoffRed >= 0 ? '#ff4444' : '#d4444a'}">
+            ${payoffRed >= 0 ? '+' : ''}${payoffRed}
+          </div>
+          <div style="font-size: 11px; color: #666">公共 ${gs.g_red} + 私人 ${gs.p_red}</div>
+        </div>
+        <div style="flex: 1; background: #f0f0ff; border-radius: 12px; padding: 16px">
+          <div style="font-size: 14px; color: #4444ff">🔵 蓝方本轮</div>
+          <div style="font-size: 32px; font-weight: bold; color: ${payoffBlue >= 0 ? '#4444ff' : '#d4444a'}">
+            ${payoffBlue >= 0 ? '+' : ''}${payoffBlue}
+          </div>
+          <div style="font-size: 11px; color: #666">公共 ${gs.g_blue} + 私人 ${gs.p_blue}</div>
+        </div>
+      </div>
+      
+      <!-- 累计收益 -->
+      <div style="margin: 16px 0; padding: 12px; background: #f8f9fa; border-radius: 12px">
+        <div style="display: flex; justify-content: center; gap: 40px">
+          <div>
+            <div style="font-size: 12px; color: #ff4444">🔴 红方累计</div>
+            <div style="font-size: 24px; font-weight: bold; color: ${redCumulative >= 0 ? '#ff4444' : '#d4444a'}">
+              ${redCumulative >= 0 ? '+' : ''}${redCumulative.toFixed(0)}
+            </div>
+          </div>
+          <div>
+            <div style="font-size: 12px; color: #4444ff">🔵 蓝方累计</div>
+            <div style="font-size: 24px; font-weight: bold; color: ${blueCumulative >= 0 ? '#4444ff' : '#d4444a'}">
+              ${blueCumulative >= 0 ? '+' : ''}${blueCumulative.toFixed(0)}
+            </div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 合作关系状态 -->
+      ${result.partnership_ends ? `
+      <div style="margin: 16px 0; padding: 12px; background: #fff3cd; border-radius: 8px">
+        ⚠️ 合作关系已终止，下一轮将匹配新对手
+      </div>
+      ` : ''}
+      
+      <button class="btn btn-primary" onclick="newRound()" style="margin-top: 16px">
+        下一轮 →
+      </button>
+    </div>
+  `;
+}
+
+init();
+</script></body></html>

@@ -15,6 +15,9 @@ import numpy as np
 def clamp(v, lo, hi): return max(lo, min(hi, v))
 def sigmoid(z): z = max(-20, min(20, z)); return 1.0/(1.0+math.exp(-z))
 
+# 贡献归因全局系数: 控制 self_contrib 将 alpha_eff/beta_eff 推向 g_self/T 的速度
+COEFF_CONTRIB = 0.5
+
 @dataclass
 class AgentParamsV4:
     alpha: float          # [0,1] 利他基准
@@ -91,11 +94,11 @@ def agent_propose_v4(params, T_public, p_self, g_self, g_other, memory, round_in
     alpha_eff = params.alpha
     # Stake sensitivity
     alpha_eff += params.sigma_s*(T_public-15.0)/30.0
-    # Contribution (v4.4 fix: 宝箱值域[-5,25]→平移+5使非负, 计算正确贡献比)
-    total_g_shifted = (g_self+5.0) + (g_other+5.0)
-    cr = (g_self+5.0) / max(total_g_shifted, 1e-9) if total_g_shifted > 1e-9 else 0.5
-    cr = clamp(cr, 0.0, 1.0)
-    alpha_eff -= params.self_contrib*(cr-0.5)*0.5  # 贡献多→少给, 贡献少→多给
+    # Contribution: alpha_eff 向 "1 - 我的贡献占比" 收敛
+    # g_self/T = 池子中我贡献的比例 → target_give = 1 - 我的比例 = 我该给对方多少
+    if abs(T_public) >= 0.5:
+        target_give = clamp(1.0 - g_self / T_public, 0.0, 1.0)
+        alpha_eff += (target_give - alpha_eff) * params.self_contrib * COEFF_CONTRIB
     # Private chest effect (alpha-moderated, fixed coefficient — no new param)
     # alpha > 0.5: house money (windfall -> generous); alpha < 0.5: greed (windfall -> grab more)
     private_dev = (p_self - 10.0) / 30.0          # range [-0.5, +0.5]
@@ -111,8 +114,10 @@ def agent_propose_v4(params, T_public, p_self, g_self, g_other, memory, round_in
     # Repair: R严重受损时概率性给出高额修复出价 (Gottman, 1999)
     if R<-0.3 and params.omega>0 and rng.random()<params.omega*0.5:  # v4.3: 阈值-0.5→-0.3
         alpha_eff = max(alpha_eff, 0.5+params.omega*0.5)
-    # Randomness
-    if rng.random()<params.eps: alpha_eff=rng.random()
+    # Randomness (eps): 随机出价但受物理约束——不能给超出池子的金额
+    if rng.random()<params.eps:
+        max_safe = clamp((T_public+10.0)/max(T_public+20.0,1e-9), 0.0, 1.0)
+        alpha_eff=rng.random()*max_safe
     alpha_eff = clamp(alpha_eff, 0.0, 1.0)
     S = T_public+20.0; A=-10.0+alpha_eff*S; B=T_public-A
     return float(max(A,-10.0)), float(max(B,-10.0)), {'alpha_final':alpha_eff}
@@ -121,10 +126,11 @@ def agent_respond_v4(params, offer_to_agent, T_public, p_self, g_self, g_other, 
     if rng is None: rng = random  # 默认使用模块级random, 可传入random.Random(seed)实现复现
     beta_eff = params.tau
     beta_eff += params.sigma_s*(T_public-15.0)/30.0
-    total_g_shifted = (g_self+5.0) + (g_other+5.0)
-    cr = (g_self+5.0) / max(total_g_shifted, 1e-9) if total_g_shifted > 1e-9 else 0.5
-    cr = clamp(cr, 0.0, 1.0)
-    beta_eff += params.self_contrib*(cr-0.5)*0.5  # 贡献多→阈值升(应得更苛刻); 贡献少→阈值降(应得更宽容)
+    # Contribution: beta_eff 向 "我的贡献占比" 收敛
+    # g_self/T = 池子中我贡献的比例 → 贡献大→该多要(阈值升)
+    if abs(T_public) >= 0.5:
+        target_get = clamp(g_self / T_public, 0.0, 1.0)
+        beta_eff += (target_get - beta_eff) * params.self_contrib * COEFF_CONTRIB
     # Private chest effect on acceptance threshold (alpha-moderated)
     private_dev = (p_self - 10.0) / 30.0
     beta_eff -= 0.25 * (params.alpha - 0.5) * private_dev

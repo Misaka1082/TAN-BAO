@@ -1,0 +1,514 @@
+================================================================================
+  合作探宝 (TAN-BAO) — 代码修改日志
+  版本: v4.3 → v4.4 (9轮审查, 48+项修复)
+  日期: 2026-06-04 ~ 2026-06-08
+================================================================================
+
+本文档记录了从原始 v4.3 代码到最终发布版本之间，经过 9 轮全面代码审查所
+发现和修复的所有问题。每项修改包括：文件、行号、问题描述、修改内容和原因。
+
+================================================================================
+  第一轮审查 (Round 1) — 全流程通读，发现 15 项问题
+================================================================================
+
+【R1-01】experiment_server_v4.py:375 — opponent_behavior 未归一化 (严重 Bug)
+  问题: api_human_propose 中传递给 update_expectation_v4 的 opponent_behavior
+        是 A_to_agent/max(abs(T),1e-6)，未归一化为 [0,1] 份额。
+        当 T≈0 时，该值可达到 ±10,000,000，导致 PE 暴增、R 立即饱和到 ±1。
+  原因: update_expectation_v4 期望 obs 是标准化份额 [0,1]，与 1-E_adj_proposer
+        比较。原代码用原始金额除以 T，完全不在 [0,1] 范围内。
+  修复: 改为 (A_to_agent+10.0)/max(T+20.0,1e-9)，与分析脚本保持一致。
+
+【R1-02】templates/welcome.html:18 — 终止轮数说明错误
+  问题: 页面显示"第11轮起有概率随机终止合作"，但代码从 partner_round>=6 开始。
+        被试看到的规则与实际不符，构成知情同意问题。
+  原因: 设计文档 (v2.0) 的终止规则是第 11 轮起，代码已在 v4.3 改为第 6 轮起，
+        但 welcome.html 未同步更新。
+  修复: 改为"第6轮起有概率随机终止合作（第6轮5%，每轮+5%，上限40%）"。
+
+【R1-03】dialogue_engine_v5.py:244-250 — _pick_base_offer 重复死代码
+  问题: 函数 return 语句后有完全相同的重复代码块，永远不会执行。
+  原因: 编辑失误，可能是复制粘贴后未清理。
+  修复: 删除 return 后的死代码块。
+
+【R1-04】experiment_server_v4.py:227,242 — 问候语生成两次
+  问题: 更换新 Agent 时，generate_greeting 被调用两次（先存 session_log，
+        后又生成一个返前端）。由于 random.choice 的随机性，两次生成的可能不同。
+  原因: 代码流程中在两个位置分别生成了问候语，未复用第一次的结果。
+  修复: 生成一次存入 pending_greeting，通过 gs.pop 传递到前端响应。
+
+【R1-05】templates/play.html:230-233 — humanPublic 计算错误
+  问题: const humanPublic = d.payoff_human - (d.private_agent_chest != null ? 0 : 0);
+        减法项始终为 0，humanPublic 永远等于 payoff_human。
+  原因: 条件判断写错，应该减 d.p_human 而非判断 private_agent_chest。
+  修复: 改为 humanTotal - (d.p_human || 0)，并调整变量定义顺序。
+
+【R1-06】dialogue_engine_v5.py:479 — 未使用的变量 threshold_text
+  问题: 变量赋值后立即被下一行 overwrite，属于无效代码。
+  原因: 编辑遗留。
+  修复: 删除该变量及关联的 gap 变量。
+
+【R1-07】analysis/analysis_plan.md — 全文档使用 v2.0 参数体系
+  问题: 参数名(α,β,δ,λ,μ,ρ,τ,ε)、终止公式((r-10)×0.91%)、
+        模型变量名(agent_retaliation) 全部是 v2.0 时代的，与当前 v4.3
+        的 8 参数体系不匹配。
+  原因: 分析计划写于 v2.0 阶段，未随引擎升级更新。
+  修复: 全面更新参数名、终止公式、模型变量名为 v4.3 体系。
+
+【R1-08】experiment_server_v4.py:85 — subject_code 默认值无效
+  问题: request.form.get('subject_code', f'S{...}') 在用户提交空字符串时，
+        返回 "" 而非默认值。因为 dict.get() 只在 key 不存在时使用默认值，
+        而空字符串是有效值。
+  原因: Python dict.get() 语义与需求不匹配。
+  修复: 改为 request.form.get('subject_code') or f'S{...}'。
+
+【R1-09~R1-12】experiment_server_v4.py — 问卷数据未持久化
+  问题: 问卷数据仅存于 Flask session cookie，服务器重启丢失，
+        admin/export 不包含问卷数据。
+  原因: 问卷路由未将数据同步到 game_sessions。
+  修复: survey POST 时同步写入 game_sessions；admin/export 增加 surveys 字段；
+        api_init_session 时存储 subject_code 用于关联。
+
+【R1-13】experiment_server_v4.py + play.html — API 字段命名不一致
+  问题: 同一概念值在不同端点返回不同 key：p_agent vs private_agent_chest。
+  原因: 历史命名不一致。
+  修复: 统一使用 p_agent 和 p_human。
+
+【R1-14】experiment_server_v4.py:41-56 — startup() 无效的 try/except 重试
+  问题: except 块中调用完全相同的函数和参数，第一次失败则第二次必然也失败。
+  原因: 可能是调试代码遗留。
+  修复: 移除 try/except，直接调用。
+
+【R1-15】experiment_server_v4.py:28 — 导入未使用的 build_memory_context
+  问题: 函数被导入但从未在服务器代码中调用。
+  原因: 可能是计划使用但最终未实现的功能。
+  修复: 从 import 语句中移除。
+
+
+================================================================================
+  第二轮审查 (Round 2) — 深度逻辑追踪，发现 9 项问题
+================================================================================
+
+【R2-01】dialogue_engine_v5.py:431,492 — ctx 变量未定义 (NameError 崩溃)
+  问题: generate_responder_message 中引用了 ctx 变量，但 _detect_contexts()
+        从未在该函数中被调用，导致运行到 past_ref 逻辑时抛出 NameError。
+  原因: 第一轮审查时误认为 ctx 在 generate_responder_message 中未使用，
+        删除了 ctx = _detect_contexts(...) 调用，但未发现后续引用。
+  修复: 重新添加 ctx = _detect_contexts(params, T_public, g_self, g_other,
+        p_self, memory) 调用。
+
+【R2-02~R2-05】agent_engine_v4.py:172 + 3 个文件 — expected_offer 公式错误
+  问题: expected_offer_from_opponent = expected * abs(endow) 使用了错误的基数。
+        expected 是 [0,1] 份额，应转换为绝对出价：share*(T+20)-10。
+        原代码用 abs(T) 而非 T+20，导致：
+        - T=10 时，0.5*(10+20)-10=5 (正确) vs 0.5*10=5 (巧合相等)
+        - T=10, share=0.7 时，0.7*30-10=11 (正确) vs 0.7*10=7 (偏差 4 点)
+        - T=-3 时差异更大
+  原因: 混淆了 T_public 和 surplus S=T+20 的概念。abs() 也是不必要的。
+  修复: 统一改为 expected*(endow+20.0)-10.0。
+  影响: agent_engine_v4.py line 172,
+        experiment_server_v4.py line 361,
+        10_validate_params.py lines 97,108,
+        15_final_analysis.py lines 126,131,221,226 (共 8 处)。
+
+【R2-06】dialogue_engine_v5.py:225,242 — _offer_class 与 _pick_base_offer 阈值不一致
+  问题: _offer_class 使用 0.56/0.44 分界，_pick_base_offer 使用 0.55/0.40。
+        导致出价份额在 [0.40,0.44) 和 (0.55,0.56] 区间时，分类与模板选择不匹配。
+  原因: 两个函数独立编写，阈值未对齐。
+  修复: 统一为 0.56/0.44。
+
+【R2-07】dialogue_engine_v5.py:302,365 — 第一条消息被 _apply_language_style 应用两次
+  问题: Step 2 中 context template 生成的消息在 line 302 调用了一次 style，
+        line 365 又对所有消息统一应用了一次 style。导致第一条消息出现双重点缀。
+  原因: 代码重构时未移除中间步骤的 style 调用。
+  修复: 移除 Step 2 中的 _apply_language_style 调用，统一在末尾处理。
+
+【R2-08】templates/play.html:65-69 — 所有 fetch 调用缺少错误处理
+  问题: api() 函数没有 try/catch，网络故障或服务端错误会导致静默失败、
+        用户界面卡住、或未处理的 Promise rejection。
+  原因: 原型阶段未添加错误处理。
+  修复: api() 函数内添加 try/catch + HTTP status 检查 + 错误 UI 显示；
+        end_round 的 .then() 链添加 .catch()。
+
+【R2-09】experiment_server_v4.py:30,128,494 — 硬编码密码和 debug 模式
+  问题: 管理密码 "1082" 硬编码并打印到控制台；debug=True 暴露 Werkzeug
+        调试器；host='0.0.0.0' 绑定所有接口。
+  原因: 开发便利性优先，未考虑安全。
+  修复: 密码改为环境变量 TANBAO_ADMIN_PASSWORD（默认 1082）；
+        debug 模式改为环境变量 TANBAO_DEBUG（默认 true）；
+        端口改为环境变量 TANBAO_PORT（默认 8092）。
+
+
+================================================================================
+  第三轮审查 (Round 3) — 代码质量与边缘情况，发现 7 项问题
+================================================================================
+
+【R3-01~R3-02】experiment_server_v4.py:17 — 未使用的 json, math 导入
+  问题: json 和 math 模块在文件顶部导入但从未使用。
+  原因: 历史遗留，可能在早期版本中使用过。
+  修复: 移除未使用的导入。同时更新 docstring 中过时的"密码1082"描述。
+
+【R3-03】experiment_server_v4.py:58 — _pick_agent_for_subject 冗余局部导入
+  问题: 函数内部 import random as _random，但模块顶部已导入 random。
+  原因: 可能是在函数独立开发时添加的。
+  修复: 移除局部导入，直接使用模块级 random。
+
+【R3-04~R3-07】4 个文件 — EWMA_offer or fallback 的 falsy 0.0 bug
+  问题: (mem.get('EWMA_offer') or fallback) 当 EWMA_offer 恰为 0.0 时
+        （对手始终给最低出价），Python 的 falsy 语义会使 0.0 被 fallback 替换。
+  原因: Python 中 0.0、0、None、''、[] 等均为 falsy。or 运算符在左侧 falsy 时
+        返回右侧值，而非判断是否为 None。
+  修复: 全部 8 处改为 (x if x is not None else fallback) 的显式 None 检查。
+  影响: agent_engine_v4.py:171,
+        experiment_server_v4.py:363,
+        10_validate_params.py:97,108,
+        15_final_analysis.py:126,131,221,226。
+
+【R3-08】experiment_server_v4.py:324 — last_round_was_rejected 死代码
+  问题: 该字段被写入 mem 但 v4.3 引擎中没有任何代码读取它。
+        它只在 legacy v2/v3 引擎中被使用。
+  原因: v2→v4 升级时该逻辑被移除，但写入操作遗留。
+  修复: 移除写入操作。
+
+【R3-09】dialogue_engine_v5.py:10,31-34 — 未使用的导入和死函数
+  问题: Optional 类型导入从未使用；_feat, _hi, _lo, _mid 四个辅助函数
+        定义后从未被任何代码调用。
+  原因: 代码重构后，这些辅助函数被直接访问 f[key] 替代。
+  修复: 移除 Optional 导入；移除四个死函数。
+
+【R3-10】dialogue_engine_v5.py:398-402 — RESPONDER_REJECT_TEMPLATES['reasoned'] 死模板
+  问题: 模板字符串包含 {threshold_gap} 等占位符，但 generate_responder_message
+        中覆写了 candidates 列表，这些模板从未被使用。
+  原因: 原本计划用 .format() 动态填充，后来改为直接在代码中生成字符串。
+  修复: 清空 reasoned 模板列表并标注"由代码动态生成"。
+
+
+================================================================================
+  第四轮审查 (Round 4) — 完整逻辑链路追踪，发现 4 项问题
+================================================================================
+
+【R4-01~R4-02】agent_engine_v4.py:145,157 — update_expectation_v4 中 abs(endow) 错误
+  问题: 使用 abs(endow) 作为份额分母。endow=T_public，正确的过剩量是 S=T+20。
+        T=10 时：buggy 预期接受概率=0.500，correct=0.159。偏差 34 个百分点。
+  原因: 从 v2 时代起就存在的 bug，abs() 被防御性地使用但忽略了 T 可以为负
+        以及正确的标准化基准是 T+20 而非 |T|。
+  修复: 统一定义 S = endow + 20.0，所有 abs(endow) 替换为 S。
+  影响: 预期接受概率计算 (line 149) 和 E_adj_responder 更新 (line 163)。
+
+【R4-03~R4-04】agent_engine_v4.py:95,122 — 贡献比率 abs(total_g) 错误
+  问题: cr = g_self / abs(total_g) 在宝箱值为负时计算错误。
+        例如 g_self=-3, g_other=-7：cr = -3/10 = -0.3 → clamp 到 0，
+        但 Agent 贡献了 -3（比 -7 好），应该视为贡献更多。
+  原因: 宝箱值域 [-5,25]，直接除法和 abs 无法处理负值场景。
+  修复: 平移 +5 使非负：cr = (g_self+5)/((g_self+5)+(g_other+5))。
+        因为宝箱最低为 -5，平移后恒 ≥0，保证分母安全。
+
+【R4-05】experiment_server_v4.py:339 — all_public_values 信息泄露
+  问题: /api/pick_private_chest 响应中包含全部 9 个公共宝箱值。
+        前端不显示，但可通过浏览器 DevTools 网络面板查看。
+  原因: 调试用途的字段未在生产中移除。
+  修复: 从 JSON 响应中移除 all_public_values 字段。
+
+【R4-06】agent_engine_v4.py:10-12 — 未使用的 json, os, Optional 导入
+  问题: json 和 os 模块顶部导入但未使用；Optional 类型导入未使用。
+  原因: 遗留。
+  修复: 清理导入行。
+
+
+================================================================================
+  第五轮审查 (Round 5) — 实际运行 E2E 测试，发现 5 项问题
+================================================================================
+
+【R5-01】experiment_server_v4.py:495 — ⚠ emoji 导致 Windows GBK 终端崩溃
+  问题: print 语句中的 U+26A0 字符在 Windows GBK 编码终端上触发
+        UnicodeEncodeError，服务器无法启动。
+  原因: Windows 中文版默认使用 GBK 编码，U+26A0 不在 GBK 字符集中。
+  修复: 替换为 ASCII 文本 "[WARN]"。
+
+【R5-02~R5-04】完整 E2E 流程测试通过
+  验证: 注册→初始化会话→3 轮完整博弈(含 T=-1 负公共池)→问卷→导出
+  结果: 全部通过，数据完整性零异常，Agent 学习活跃(R 范围 [0.029,0.244])。
+
+【R5-05】analysis/analysis_plan.md:138,155 — 剩余 v2.0 引用
+  问题: 功效分析使用 "agent_retaliation × generosity"，
+        断点回归使用 "round=10"。
+  修复: 改为 v4.3 参数名和 partner_round=6。
+
+
+================================================================================
+  第六轮审查 (Round 6) — 前端 JS 逻辑追踪，发现 3 项问题
+================================================================================
+
+【R6-01】templates/play.html:240 — end_round .then() 链缺少 .catch()
+  问题: api('/api/end_round').then(...) 没有错误处理，网络故障时用户卡住。
+  修复: 添加 .catch() 处理，显示错误信息和刷新按钮。
+
+【R6-02】templates/play.html:121,157 — chestEl 可能为 null
+  问题: document.getElementById 在元素不存在时返回 null，
+        直接调用 .classList.add() 会抛出 TypeError。
+        双击或竞态条件下可触发。
+  修复: 添加 if(!chestEl) return; 防护。
+
+【R6-03】agent_engine_v4.py:183 — select_chest 参数名误导
+  问题: 方法接收 chest_values 数组但仅使用 len()，参数名暗示会检查值。
+        对于盲选协议，这是正确的——但需要明确注释以防未来误用。
+  修复: 添加 docstring 说明盲选协议。
+
+
+================================================================================
+  第七轮审查 (Round 7) — RNG 可复现性，发现 3 项问题
+================================================================================
+
+【R7-01~R7-03】agent_engine_v4.py + experiment_server_v4.py — 随机数不可复现
+  问题: agent_propose_v4 和 agent_respond_v4 内部使用模块级 random.random()
+        进行 eps 随机性、omega 修复、随机出价等操作。分析脚本每次运行结果不同。
+        同一 Agent 同一参数，不同运行产出的行为不同。
+  原因: 引擎函数直接使用 Python 的未播种模块级 random，而 AgentV4 的 _rng
+        (numpy RandomState) 只用于 chest selection。服务器调用时也绕过了
+        AgentV4 的 RNG。
+  修复: (1) agent_propose_v4 和 agent_respond_v4 添加 rng=None 参数，
+        默认使用模块级 random（向后兼容），可传入 random.Random(seed)。
+        (2) AgentV4.__init__ 新增 self._rng = random.Random(agent_id)，
+        用于决策随机性。
+        (3) AgentV4.propose/respond 自动传入 self._rng。
+        (4) experiment_server_v4.py 中直接调用处传入 gs['agent']._rng。
+  效果: 同 agent_id → 完全相同行为；不同 agent_id → 不同行为。
+        分析脚本可传入固定种子实现复现。
+
+【R7-04】验证: 30 轮完整模拟通过，0 数据异常，角色交替完美，
+         对话模板 48 组合零格式错误。
+
+
+================================================================================
+  第八轮审查 (Round 8) — 分析脚本完整运行，发现 2 项问题
+================================================================================
+
+【R8-01】11_personality_detect.py:63 — 注释维度数错误
+  问题: 注释写"聚合为16维画像"，实际返回 13 维数组。
+  原因: 可能是原始设计为 16 维，实现时缩减为 13 维但注释未更新。
+  修复: 改为"聚合为13维行为画像"。
+
+【R8-02】dialogue_engine_v5.py:457 — 死赋值语句
+  问题: candidates = RESPONDER_REJECT_TEMPLATES['reasoned'] 紧接着被覆写。
+  原因: 重构后不再使用 reasoned 模板（改为动态生成），但旧赋值遗留。
+  修复: 移除死赋值行。
+
+【R8-03】验证: 三大分析脚本完整运行 —
+  10_validate_params: alpha→offer r=+0.790, tau→accept r=-0.806
+  11_personality_detect: 跨情境一致性 0.839 (STRONG)
+  15_final_analysis: 300 AIC + 5000 PCA + bootstrap 全部完成
+
+
+================================================================================
+  第九轮审查 (Round 9) — GitHub 发布准备
+================================================================================
+
+【R9-01】移除 docs/ 下 4 个 PPT 相关文件
+  问题: PPT-风格预览.html, generate_pptx.py, 项目报告.pptx, 项目报告.html
+        不属于核心实验代码库。
+  修复: git rm 移除。
+
+【R9-02】创建 GitHub 必需文件
+  - .gitignore: 排除 __pycache__, *.pyc, outputs/*.json, ~$* 等
+  - LICENSE: MIT License
+  - requirements.txt: flask, numpy, scipy, scikit-learn
+
+【R9-03】README.md 重写
+  更新: 终止规则、文件引用(dialogue_engine_v5.py)、对话系统描述、
+        参数公式、指标数值。
+
+【R9-04】Git 提交并推送到 https://github.com/Misaka1082/TAN-BAO.git
+  提交 1: 初始版本 34 文件 8451 行
+  提交 2: 清理 PPT 文件，最终 30 文件
+
+
+================================================================================
+  第十轮 (v4.1 新代码) — Agent vs Agent 第三人称观察模式
+================================================================================
+
+【V41-01】experiment_server_4.1_obstwoagent.py:184-195
+  问题: 6 行 print() 调试语句残留在生产代码中。
+  修复: 全部移除。
+
+【V41-02】experiment_server_4.1_obstwoagent.py:290
+  问题: greeting 字段被设为 None + 注释 "#为了方便先comment掉"。
+  修复: 改为正常写入 new_greeting。
+
+【V41-03】experiment_server_4.1_obstwoagent.py:29
+  问题: Flask 默认模板文件夹找不到 New/ 下的 play_v4.1.html 和 welcome_v4.1.html。
+  修复: 添加 template_folder='../code/templates'；将两个 HTML 复制到 templates/。
+
+【V41-04】play_v4.1.html:233-301
+  问题: showPickPublic 函数定义了两次，第一次是旧版 Human vs Agent 代码，
+        引用不存在的 autoSelectPublicChests()。
+  修复: 删除旧版函数定义。
+
+【V41-05】play_v4.1.html:227
+  问题: ${d.cumulative} 字段在新 API 中不存在（新 API 返回 red_cumulative
+        和 blue_cumulative），结束页显示"undefined 元"。
+  修复: 改为分别显示红方和蓝方累计收益。
+
+【V41-06】play_v4.1.html:1204-1288
+  问题: showResult 函数是原版 Human vs Agent 的结局显示逻辑，
+        使用了旧版 API 字段(payoff_human, p_agent 等)，新流程完全不用。
+  修复: 删除整个死函数。
+
+【V41-07】experiment_server_4.1_obstwoagent.py:32+ (新增函数)
+  Alpha 软上限 — propose_with_soft_ceiling()
+  问题: 原引擎中 alpha_eff 轻易饱和到 clamp(1.0)，导致 Agent 在"贡献少+
+        私人宝箱好+已有正面关系"场景中，21.8% 给出超过公共池总额的出价。
+        极端情况下，Agent 把自己所有筹码给对方还倒贴 10（A=32, B=-10）。
+  原因: 多个调整项（self_contrib + private chest + rho×R）同时往"更慷慨"
+        方向推动，叠加后轻易达到 clamp 上界。
+  修复: 包装 agent_propose_v4，在 alpha_eff>0.85 后施加指数衰减压缩：
+          compressed = 0.12 * (1 - e^(-excess / 0.06))
+          alpha_soft = 0.85 + compressed  (渐进上限 ~0.97)
+        效果: max A 从 32.0 降至 30.3，35 个饱和 Agent 被压缩。
+        正常 Agent(alpha_eff<0.85)完全不受影响。
+
+================================================================================
+  修改统计
+================================================================================
+
+  第一轮:  15 项 (全流程通读)
+  第二轮:   9 项 (深度逻辑追踪)
+  第三轮:   7 项 (代码质量/边缘情况)
+  第四轮:   4 项 (完整逻辑链路)
+  第五轮:   5 项 (E2E 运行测试)
+  第六轮:   3 项 (前端 JS 追踪)
+  第七轮:   3 项 (RNG 可复现性)
+  第八轮:   2 项 (分析脚本完整运行)
+  第九轮:   4 项 (GitHub 发布)
+  第十轮:   7 项 (v4.1 新代码 + alpha 软上限)
+  ─────────
+  合计:    59 项修改
+
+  涉及文件: 13 个
+  - agent_engine_v4.py         (引擎核心, 最多修改)
+  - dialogue_engine_v5.py      (对话引擎)
+  - experiment_server_v4.py    (实验服务器)
+  - experiment_server_4.1_obstwoagent.py (v4.1 新服务器)
+  - templates/play.html        (原版前端)
+  - templates/play_v4.1.html   (v4.1 新前端)
+  - templates/welcome.html     (欢迎页)
+  - templates/welcome_v4.1.html(v4.1 新欢迎页)
+  - analysis/analysis_plan.md  (分析计划)
+  - 10_validate_params.py      (参数验证)
+  - 11_personality_detect.py   (性格检测)
+  - 15_final_analysis.py       (终极分析)
+  - README.md                  (项目文档)
+
+================================================================================
+  持续修改 (Post-R10) — 数值取整 + 正态分布宝箱
+================================================================================
+
+【V41-08】experiment_server_4.1_obstwoagent.py — 出价非整数问题修复
+  问题: agent_propose_v4 返回的 A 值是连续浮点运算结果(alpha_eff 浮点 × S)，
+        导致 offer 和 payoff 出现非整数值(如 offer=32.2, payoff=7.75)。
+        实验中货币应为整数，非整数值会降低可信度。
+  原因: 引擎计算链全程使用浮点数，未在最终出价处取整。
+  修复: propose_with_soft_ceiling 调用后立即 round() 取整，
+        B = T - A 保证和约束 A+B=T。
+        Red proposes 路径: offer_to_blue = round(offer_to_blue_raw)
+        Blue proposes 路径: offer_to_red = round(offer_to_red_raw)
+        存储的 offer_self/offer_to 也不再使用 round(..., 1)，直接存整数。
+
+【V41-09】experiment_server_4.1_obstwoagent.py:252-261 — 宝箱分布: 均匀→正态
+  问题: 原 Uniform(-5, 25) 分布下所有宝箱值等概率出现，不符合人类直觉。
+        实验设计中宝箱应集中在均值附近，极端值应较少出现。
+        另外，私人宝箱和公共宝箱使用相同的分布和范围，缺乏区分度。
+  原因: 均匀分布是最简单的初始实现，未根据实验需求优化。
+  修复: (1) 公共宝箱: Normal(μ=10, σ=5)，四舍五入取整，clamp(-5, 25)
+        (2) 私人宝箱: Normal(μ=5, σ=2.5)，四舍五入取整，clamp(-3, 13)
+        私人宝箱均值=5 是公共宝箱均值=10 的一半。
+        新增 clamp_int() 辅助函数处理取整+钳制。
+  效果: Public chests mean=11.0, range=[3,19] (约 68% 在 [5,15] 内)
+        Private chests mean=5.4, range=[2,9] (集中在小值区域)
+        验证: 7 轮测试，0 non-integer 值，所有日志值均为整数。
+
+【V41-10】experiment_server_4.1_obstwoagent.py:22-24 — sys.path 修复
+  问题: 从 New/ 目录运行时无法找到 ../code/ 下的引擎模块。
+  原因: sys.path 仅添加了 __file__ 所在目录(New/)，未包含 code/。
+  修复: sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'code'))
+
+================================================================================
+  修改统计 (更新)
+================================================================================
+
+  第一轮:  15 项
+  第二轮:   9 项
+  第三轮:   7 项
+  第四轮:   4 项
+  第五轮:   5 项
+  第六轮:   3 项
+  第七轮:   3 项
+  第八轮:   2 项
+  第九轮:   4 项
+  第十轮:   7 项 (v4.1 新代码)
+  持续:     3 项 (取整 + 正态分布 + sys.path)
+  ─────────
+  合计:    62 项修改
+
+================================================================================
+  持续修改 (Post-R10 #2) — 贡献归因重构 + 损失厌恶守卫
+================================================================================
+
+【V41-11】agent_engine_v4.py — 贡献归因公式重构 (self_contrib 语义变更)
+  问题: 旧公式 cr = (g_self+5)/(T+10), alpha_eff -= sc×(cr-0.5)×0.5
+        其中 +5 平移改变了贡献差的幅度含义: 同样 gap=4, T=2时cr偏离0.167,
+        T=20时cr偏离0.067, 差2.5倍。但方向判断(>0.5/<0.5)始终正确。
+  原因: +5 平移是必要的(防止 T≤0 时除零崩溃和负值比例), 但它把幅度信息
+        扭曲了——小 T 时差距被放大, 大 T 时差距被压缩。
+  新设计: 用 g_self/T 直接表达"池子中我贡献的比例", 方向+幅度统一。
+        公式: alpha_eff += (target - alpha_eff) × sc × COEFF_CONTRIB
+        其中 target = clamp(1 - g_self/T, 0, 1), COEFF_CONTRIB=0.5
+        abs(T)<0.5 时跳过(避免除零)
+        propose: target_give = 1 - g_self/T (收敛到"该给对方多少")
+        respond: target_get  = g_self/T     (收敛到"该要求多少")
+        旧公式是cr-0.5基准的固定线性偏移; 新公式是alpha_eff向target收敛。
+        语义: self_contrib=1 → alpha完全等于贡献比; self_contrib=0 → 不受影响。
+  效果: g=3,T=2(target=0)下, sc=0.75的agent alpha_eff移动0.5+; sc=0.05的仅0.03。
+        sc分化效果比旧公式显著增强(旧公式最多±0.25, 新公式最多±0.5)。
+
+【V41-12】experiment_server_4.1_obstwoagent.py — 损失厌恶守卫 (B<0 回补)
+  问题: agent_propose_v4 可能产生 B<0 的出价(提议者公共部分为负),
+        即 Agent 在公共池中倒贴钱, 即使贡献为正。
+        例如 T=2, g_self=3(全部正贡献), 结果 B=-6.6(倒贴6.6元)。
+  原因: alpha_eff 的多重调整(eps/sigma_s/private_chest等)可将其推到
+        极端区间, 乘以 S 后产生不合直觉的金额分配。引擎层面不做约束,
+        认为这是"代理人的真实偏好", 但实验设计中应体现基本理性。
+  修复: 在 propose_with_soft_ceiling 调用后、取整后添加守卫:
+        if red_keep < 0: red_keep = 0; offer_to_blue = T
+        (Blue proposes 同理)
+        即: 提议者绝不让自己公共部分为负, 最多平出(B=0)。
+        注意守卫只影响出价, 不改变 alpha_eff(保留日志中的原始 alpha 信号)。
+  预期: 验证通过, server日志中 0 negative B_public。
+
+【V41-13】agent_engine_v4.py — COEFF_CONTRIB 全局常量
+  新增模块级常量 COEFF_CONTRIB = 0.5, 控制 self_contrib 的最大效应。
+  取0.5的理由: sc=1且极端gap时, alpha_eff最多移动 ±0.5, 与互惠(rho×R)
+  量级相当, 弱于alpha人格基线, 避免贡献归因"独裁"所有行为。
+
+================================================================================
+  修改统计 (更新)
+================================================================================
+
+  第一轮:  15 项
+  第二轮:   9 项
+  第三轮:   7 项
+  第四轮:   4 项
+  第五轮:   5 项
+  第六轮:   3 项
+  第七轮:   3 项
+  第八轮:   2 项
+  第九轮:   4 项
+  第十轮:   7 项 (v4.1 新代码)
+  持续-1:   3 项 (取整 + 正态分布 + sys.path)
+  持续-2:   3 项 (贡献归因重构 + 损失厌恶守卫 + COEFF_CONTRIB)
+  持续-3:   1 项 (eps随机性物理边界)
+  ─────────
+  合计:    66 项修改
+
+================================================================================
+  文件结束
+================================================================================

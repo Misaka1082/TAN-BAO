@@ -1,10 +1,15 @@
 # 合作探宝：多轮交替博弈实验
 
-> 基于8参数ARW-PE v4.3学习引擎的异质性Agent合作博弈研究平台
+> 基于8参数ARW-PE v4.4学习引擎的异质性Agent合作博弈研究平台
+> v4.1: Agent vs Agent 第三人称观察模式 | 正态分布宝箱 | 贡献归因重构 | 损失厌恶守卫
 
 ## 项目概述
 
-人类参与者与AI Agent进行多轮交替合作博弈。每轮双方从公共宝箱和私人宝箱中**盲选**财富，由提议者提出分配方案，回应者决定接受或拒绝。拒绝则合作终止、匹配新Agent。核心研究问题：**人在合作中如何学习推断对手的"好 vs 坏"，并据此做出适应性回应？**
+**v4.3 (原版)**: 人类参与者与AI Agent进行多轮交替合作博弈。
+
+**v4.1 (新版)**: 第三人称观察模式 — 红方与蓝方两个Agent自动对战，人类观察并预测回应者的决策。
+
+每轮双方从公共宝箱和私人宝箱中**盲选**财富，由提议者提出分配方案，回应者决定接受或拒绝。拒绝则合作终止、匹配新Agent。核心研究问题：**人在合作中如何学习推断对手的"好 vs 坏"，并据此做出适应性回应？**
 
 ---
 
@@ -19,22 +24,28 @@ tanbao/
 │   ├── 实验研究完整报告.md              # v4.3 完整报告
 │   ├── 20参数理论核查.md               # [历史] 每个参数的理论/文献/算法
 │   └── 设计文档.md                     # [历史] 原始实验设计规范(v2.0)
+├── New/                               # ★ v4.1 新实验范式
+│   ├── experiment_server_4.1_obstwoagent.py  # Agent vs Agent 第三人称观察服务器
+│   ├── play_v4.1.html                        # v4.1 前端（红蓝双Agent观战+预测）
+│   └── welcome_v4.1.html                     # v4.1 欢迎页（观察者知情同意）
 ├── code/                              # 代码
-│   ├── agent_engine_v4.py              # ★ v4.3 8参数引擎+自适应E_adj+private chest（生产版本）
-│   ├── dialogue_engine_v5.py           # ★ v5.0 7维连续语言特征+语境感知+行为一致性（生产版本）
-│   ├── experiment_server_v4.py         # v4 Flask服务器（端口可配，默认8092）
-│   ├── 10_validate_params.py           # v4.3 参数→行为因果验证
-│   ├── 11_personality_detect.py        # v4.3 Agent性格检测（分半信度+可区分性+R²）
-│   ├── 15_final_analysis.py            # v4.3 终极分析（AIC/BIC+PCA+梯度聚类）
+│   ├── agent_engine_v4.py              # ★ v4.4 8参数引擎（贡献归因重构+eps边界+软上限）
+│   ├── dialogue_engine_v5.py           # ★ v5.0 7维连续语言特征+语境感知+行为一致性
+│   ├── experiment_server_v4.py         # v4.3 Flask服务器（Human vs Agent）
+│   ├── 10_validate_params.py           # 参数→行为因果验证
+│   ├── 11_personality_detect.py        # Agent性格检测（分半信度+可区分性+R²）
+│   ├── 15_final_analysis.py            # 终极分析（AIC/BIC+PCA+梯度聚类）
 │   ├── agent_engine_v2.py              # [LEGACY] v2 20参数原始引擎
 │   ├── dialogue_engine_v2.py           # [LEGACY] v2 对话引擎
 │   ├── dialogue_engine_v4.py           # [LEGACY] v4 6-tone离散对话
 │   ├── agent_engine_v3.py              # [LEGACY] v3 12参数引擎
 │   ├── experiment_server.py            # [LEGACY] v2 Flask服务器
 │   └── templates/                      # Web前端
-│       ├── welcome.html                # 欢迎+知情同意+规则
+│       ├── welcome.html                # 欢迎+知情同意+规则 (v4.3)
 │       ├── register.html               # 人口学+单题SVO
-│       ├── play.html                   # 核心游戏（宝箱+协商+对话）
+│       ├── play.html                   # 核心游戏 (v4.3)
+│       ├── play_v4.1.html              # ★ 核心游戏 (v4.1 观察者模式)
+│       ├── welcome_v4.1.html           # ★ 欢迎页 (v4.1)
 │       ├── survey.html                 # 4题Likert+开放题
 │       ├── thanks.html                 # 结束页
 │       └── admin_dashboard.html        # 管理仪表盘
@@ -57,10 +68,16 @@ pip install flask numpy scipy scikit-learn
 ### 运行
 
 ```bash
-# 1. 启动实验服务器 (v4.3)
+# === v4.3: Human vs Agent 模式 ===
 cd code
 python experiment_server_v4.py
 # -> 玩家: http://localhost:8092
+# -> 管理: http://localhost:8092/admin/login
+
+# === v4.1: Agent vs Agent 第三人称观察模式 ===
+cd New
+python experiment_server_4.1_obstwoagent.py
+# -> 玩家: http://localhost:8092 (观察红蓝双方对战并预测)
 # -> 管理: http://localhost:8092/admin/login
 
 # 环境变量（可选）:
@@ -68,15 +85,24 @@ python experiment_server_v4.py
 #   TANBAO_ADMIN_PASSWORD=1082   管理密码（生产环境务必修改）
 #   TANBAO_DEBUG=true            Flask debug模式（生产环境设为false）
 
-# 2. 参数-行为验证
-python 10_validate_params.py
-
-# 3. 性格检测
-python 11_personality_detect.py
-
-# 4. 终极分析（AIC/BIC+PCA+梯度）
-python 15_final_analysis.py
+# 分析脚本
+cd code
+python 10_validate_params.py      # 参数-行为验证
+python 11_personality_detect.py   # 性格检测
+python 15_final_analysis.py       # 终极分析（AIC/BIC+PCA+梯度）
 ```
+
+### v4.1 vs v4.3 核心差异
+
+| 特性 | v4.3 | v4.1 |
+|------|------|------|
+| 参与模式 | 人类 vs Agent | Agent vs Agent（人类观察预测） |
+| 宝箱分布 | Uniform(-5, 25) | Normal(10,5) 公共 / Normal(5,2.5) 私人 |
+| 贡献归因 | cr = (g+5)/(T+10) | g/T 直接比例收敛 |
+| Agent 数量 | 1 | 2（红方/蓝方独立学习） |
+| 出价精度 | 浮点数 | 整数（取整后保证 A+B=T） |
+| alpha 饱和防护 | 无 | 软上限(>0.85渐进压缩) |
+| B<0 防护 | 无 | 损失厌恶守卫 + eps物理边界 |
 
 ---
 

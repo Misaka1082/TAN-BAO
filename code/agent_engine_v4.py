@@ -141,10 +141,10 @@ def agent_respond_v4(params, offer_to_agent, T_public, p_self, g_self, g_other, 
         S=T_public+20.0; exp=memory["expected_offer_from_opponent"]
         gap=(exp+10.0)/max(S,1e-9)-(offer_to_agent+10.0)/max(S,1e-9)
         if gap>0.1: beta_eff+=params.omega*gap*1.2  # omega越高,情绪激活越强
-    if rng.random()<params.eps: accept=rng.random()<0.5
+    if rng.random()<params.eps*0.5: accept=rng.random()<0.5
     else:
-        S_v=T_public+20.0; offered=clamp((offer_to_agent+10.0)/max(S_v,1e-9),0.0,1.0)
-        accept=offered>=clamp(beta_eff,0.0,0.75+params.alpha*0.1)
+        S_v=T_public+10.0; offered=clamp((offer_to_agent+10.0)/max(S_v,1e-9),0.0,1.0)
+        accept=offered>=clamp(beta_eff,0.0,0.85+params.alpha*0.1)
     return accept, not accept, {'beta_eff':clamp(beta_eff,0.0,0.85)}
 
 def update_expectation_v4(round_data, params, memory):
